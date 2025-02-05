@@ -1,6 +1,13 @@
-# enclave_client
+## ENCLAVE IN WEB3
 
-## 接口
+![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/codeql.yml/badge.svg)
+![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/go.yml/badge.svg)
+![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/docker-image.yml/badge.svg)
+
+
+## ENCLAVE CLIENT
+
+### 接口
 
 - 服务健康检测接口 `/api/health` `GET` `POST`
 
@@ -202,9 +209,11 @@ curl --location 'http://localhost:10000/api/key/generate_address' \
 }
 ```
 
-# enclave_keeper
+## ENCLAVE KEEPER
 
-# 一键部署
+暂无
+
+## 一键部署
 
 > enclave_client 可以（不使用 docker）直接在宿主机 EC2 编译、运行，注释掉脚本相关代码即可
 
@@ -214,6 +223,91 @@ git clone https://github.com/dudebing99/enclave_in_web3.git
 cd enclave_in_web3
 
 bash deploy.sh
+```
+
+预期输出参考样例
+
+```bash
+[+] Building 32.1s (16/16) FINISHED                                                                                                                                            docker:default
+ => [internal] load build definition from dockerfile_keeper                                                                                                                              0.0s
+ => => transferring dockerfile: 796B                                                                                                                                                     0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                                                         0.1s
+ => [internal] load metadata for docker.io/library/golang:1.19-alpine                                                                                                                    0.1s
+ => [internal] load .dockerignore                                                                                                                                                        0.0s
+ => => transferring context: 2B                                                                                                                                                          0.0s
+ => [builder 1/6] FROM docker.io/library/golang:1.19-alpine@sha256:0ec0646e208ea58e5d29e558e39f2e59fccf39b7bda306cb53bbaff91919eca5                                                      0.0s
+ => [stage-1 1/4] FROM docker.io/library/alpine:latest@sha256:56fa17d2a7e7f168a043a2712e63aed1f8543aeafdcee47c58dcffe38ed51099                                                           0.0s
+ => [internal] load build context                                                                                                                                                        0.2s
+ => => transferring context: 24.52MB                                                                                                                                                     0.2s
+ => CACHED [builder 2/6] RUN apk add --no-cache gcc libc-dev make                                                                                                                        0.0s
+ => CACHED [builder 3/6] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
+ => [builder 4/6] COPY . .                                                                                                                                                               0.4s
+ => [builder 5/6] RUN go mod tidy                                                                                                                                                        7.4s
+ => [builder 6/6] RUN go build -o bin/enclave-keeper ./cmd/keeper/main.go                                                                                                               23.9s
+ => CACHED [stage-1 2/4] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
+ => CACHED [stage-1 3/4] COPY --from=builder /enclave_in_web3/bin/enclave-keeper ./                                                                                                      0.0s
+ => CACHED [stage-1 4/4] COPY --from=builder /enclave_in_web3/conf/application_keeper.yml ./conf/application.yml                                                                         0.0s
+ => exporting to image                                                                                                                                                                   0.0s
+ => => exporting layers                                                                                                                                                                  0.0s
+ => => writing image sha256:e6d74e77dc4a4f4038dbd94644d9205e7f12421e3c423990655918a119617930                                                                                             0.0s
+ => => naming to docker.io/library/enclave_keeper:latest                                                                                                                                 0.0s
+[+] Building 29.1s (16/16) FINISHED                                                                                                                                            docker:default
+ => [internal] load build definition from dockerfile_client                                                                                                                              0.0s
+ => => transferring dockerfile: 810B                                                                                                                                                     0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                                                         0.1s
+ => [internal] load metadata for docker.io/library/golang:1.19-alpine                                                                                                                    0.1s
+ => [internal] load .dockerignore                                                                                                                                                        0.0s
+ => => transferring context: 2B                                                                                                                                                          0.0s
+ => [builder 1/6] FROM docker.io/library/golang:1.19-alpine@sha256:0ec0646e208ea58e5d29e558e39f2e59fccf39b7bda306cb53bbaff91919eca5                                                      0.0s
+ => [internal] load build context                                                                                                                                                        0.0s
+ => => transferring context: 16.99kB                                                                                                                                                     0.0s
+ => [stage-1 1/4] FROM docker.io/library/alpine:latest@sha256:56fa17d2a7e7f168a043a2712e63aed1f8543aeafdcee47c58dcffe38ed51099                                                           0.0s
+ => CACHED [builder 2/6] RUN apk add --no-cache gcc libc-dev make                                                                                                                        0.0s
+ => CACHED [builder 3/6] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
+ => CACHED [builder 4/6] COPY . .                                                                                                                                                        0.0s
+ => CACHED [builder 5/6] RUN go mod tidy                                                                                                                                                 0.0s
+ => [builder 6/6] RUN go build -o bin/enclave-client ./cmd/client/main.go                                                                                                               28.8s
+ => CACHED [stage-1 2/4] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
+ => CACHED [stage-1 3/4] COPY --from=builder /enclave_in_web3/bin/enclave-client ./                                                                                                      0.0s
+ => CACHED [stage-1 4/4] COPY --from=builder /enclave_in_web3/conf/application_client.yml ./conf/application.yml                                                                         0.0s
+ => exporting to image                                                                                                                                                                   0.0s
+ => => exporting layers                                                                                                                                                                  0.0s
+ => => writing image sha256:37612af8097af3e32bab264c6113f54420dbeb4c0b1be57c2380c1abc094126c                                                                                             0.0s
+ => => naming to docker.io/library/enclave_client:latest                                                                                                                                 0.0s
+WARNING! This will remove all dangling images.
+Are you sure you want to continue? [y/N] Total reclaimed space: 0B
+Start building the Enclave Image...
+Using the locally available Docker image...
+Enclave Image successfully created.
+{
+  "Measurements": {
+    "HashAlgorithm": "Sha384 { ... }",
+    "PCR0": "fd27433ffcb75192ab7ee460c8c9cf25e9d13900e749381dd7c23966a3159a3f852af39a0f88ac7c35174e2a626d362c",
+    "PCR1": "4b4d5b3661b3efc12920900c80e126e4ce783c522de6c02a2a5bf7af3a2b9327b86776f188e4be1c1c404a129dbda493",
+    "PCR2": "9ea41e12380e65ec2f05a47c8a373454d19a202baa42c409c2193bf8af6823c120e27205652e5f04001f02da35a7355f"
+  }
+}
+Start allocating memory...
+Started enclave with enclave-cid: 22, memory: 3000 MiB, cpu-ids: [1, 3]
+{
+  "EnclaveName": "enclave_keeper",
+  "EnclaveID": "i-0a8d6cd7bed188be7-enc194d70c4c759219",
+  "ProcessID": 42971,
+  "EnclaveCID": 22,
+  "NumberOfCPUs": 2,
+  "CPUIDs": [
+    1,
+    3
+  ],
+  "MemoryMiB": 3000
+}
+a3391039825c1ebbfa2f291343d6b2df8ec0915cc564bc212aebb72e87b5b43b
+{
+  "data": null,
+  "error_code": 0,
+  "error_msg": "ok",
+  "req_id": "4fd925f36935691"
+}
 ```
 
 ## 参考资料
