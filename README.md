@@ -7,7 +7,7 @@
 示例请求
 
 ```bash
-curl http://localhost:10000/api/health -s|jq
+curl http://localhost:10000/api/health -s | jq
 {
   "data": null,
   "error_code": 0,
@@ -21,7 +21,7 @@ curl http://localhost:10000/api/health -s|jq
 示例请求
 
 ```bash
-curl http://localhost:10000/api/key/generate -X POST -d '{}' -s|jq
+curl http://localhost:10000/api/key/generate -X POST -d '{}' -s | jq
 {
   "data": {
     "key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34",
@@ -37,7 +37,7 @@ curl http://localhost:10000/api/key/generate -X POST -d '{}' -s|jq
 > 测试模式下，可以返回生成的私钥，生产模式下不建议使用
 
 ```bash
-curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":true}' -s|jq
+curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":true}' -s | jq
 {
   "data": {
     "key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34",
@@ -55,7 +55,7 @@ curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":tru
 示例请求
 
 ```bash
-curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c75-bb6e-38a35e818680","address":"0x5d1D0e4A7775BD50565af85b679E726648753bC5","private_key":"ac904c67de52249561ea562f3190a7c875346c697ad80d8b037fecf688959293"}' -s|jq
+curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c75-bb6e-38a35e818680","address":"0x5d1D0e4A7775BD50565af85b679E726648753bC5","private_key":"ac904c67de52249561ea562f3190a7c875346c697ad80d8b037fecf688959293"}' -s | jq
 {
     "data": {},
     "error_code": 0,
@@ -69,7 +69,7 @@ curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c7
 示例请求
 
 ```bash
-curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s|jq
+curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
 {
   "data": {
     "signature": "168d885cf992d7cc1b7831a65ae184b23f21548897477cf9b452243baa21bbf1216734d953a549c7b5014e33cfd6d84d4c0df1cae80c0725a12e884ac442a52e1c"
@@ -83,7 +83,7 @@ curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "540c039e-b7
 > 如果请求的签名私钥不存在，错误如下
 
 ```bash
-curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s|jq
+curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
 {
   "data": null,
   "error_code": 2,
@@ -123,7 +123,7 @@ System.out.println(Numeric.toHexString(TransactionEncoder.encode(raw)));
 > BSC 主网：chain_id=65；测试网：chain_id=97
 
 ```bash
-curl http://localhost:10000/api/sign/transaction -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "chain_id": 97, "raw_tx": "e8823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef"}' -s|jq
+curl http://localhost:10000/api/sign/transaction -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "chain_id": 97, "raw_tx": "e8823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef"}' -s | jq
 {
   "data": {
     "signed_raw_tx": "f86c823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef81e5a090690d83f346b06e9301450f1923f7e89c425b166b45b26027be9465dfc0f540a032b242962b7028326cf906d1a88fe783466bff39035ef60f37260e369e26df15"
@@ -203,6 +203,18 @@ curl --location 'http://localhost:10000/api/key/generate_address' \
 ```
 
 # enclave_keeper
+
+# 一键部署
+
+> enclave_client 可以（不使用 docker）直接在宿主机 EC2 编译、运行，注释掉脚本相关代码即可
+
+```bash
+git clone https://github.com/dudebing99/enclave_in_web3.git
+
+cd enclave_in_web3
+
+bash deploy.sh
+```
 
 ## 参考资料
 
