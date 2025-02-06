@@ -1,16 +1,19 @@
 package key_manage
 
 import (
+	"crypto/ecdsa"
 	"enclave_in_web3/utils"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"github.com/ethereum/go-ethereum/accounts/keystore"
 	"github.com/ethereum/go-ethereum/crypto"
+	hdwallet "github.com/miguelmota/go-ethereum-hdwallet"
 	"github.com/spf13/viper"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type EnclaveManagedKey struct {
@@ -26,12 +29,31 @@ type Keeper struct {
 
 	seeds         []string
 	encryptionKey []byte
-	mtx           sync.Mutex
+
+	usedAsHdSeed  bool
+	fromPathIndex uint32
+	count         int
+	minSeedLen    int
+	maxSeedLen    int
+
+	mtx sync.Mutex
 }
 
 func NewKeeper() *Keeper {
+	usedAsHdSeed := viper.GetBool("keeper.seed.used-as-hd-seed")
+	fromPathIndex := viper.GetUint32("keeper.seed.from-path-index")
+	count := viper.GetInt("keeper.seed.count")
+	minSeedLen := viper.GetInt("keeper.seed.minSeedLen-seed-len")
+	maxSeedLen := viper.GetInt("keeper.seed.maxSeedLen-seed-len")
+
 	return &Keeper{
 		number: 0,
+
+		usedAsHdSeed:  usedAsHdSeed,
+		fromPathIndex: fromPathIndex,
+		count:         count,
+		minSeedLen:    minSeedLen,
+		maxSeedLen:    maxSeedLen,
 	}
 }
 
@@ -55,7 +77,7 @@ func (k *Keeper) AddKey(enclaveManagedKey EnclaveManagedKey, ignoreExisted bool)
 
 	k.keeper.Store(keyId, enclaveManagedKey)
 
-	k.number++
+	atomic.AddUint32(&k.number, 1)
 
 	return nil
 }
@@ -68,9 +90,11 @@ func (k *Keeper) Get(keyId string) (privateKey string, err error) {
 	return "", errors.New(fmt.Sprintf("%s not found", keyId))
 }
 
-func (k *Keeper) Generate() EnclaveManagedKey {
+func (k *Keeper) GenerateKey() (EnclaveManagedKey, error) {
 	privateKey, err := crypto.GenerateKey()
-	utils.CheckError(err)
+	if err != nil {
+		return EnclaveManagedKey{}, err
+	}
 
 	uuid := utils.GenerateUUID()
 
@@ -86,13 +110,65 @@ func (k *Keeper) Generate() EnclaveManagedKey {
 		PrivateKey: hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
 	}
 
-	return enclaveManagedKey
+	return enclaveManagedKey, nil
 }
 
-func (k *Keeper) IsReady() (err error) {
+func (k *Keeper) GenerateAddress() (EnclaveManagedKey, error) {
+	var privateKey *ecdsa.PrivateKey
+
+	if k.usedAsHdSeed {
+		if err := k.isReady(); err != nil {
+			return EnclaveManagedKey{}, err
+		}
+
+		wallet, err := hdwallet.NewFromSeed(k.encryptionKey)
+		if err != nil {
+			return EnclaveManagedKey{}, err
+		}
+
+		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, k.fromPathIndex)
+		derivationPath := hdwallet.MustParseDerivationPath(path)
+
+		account, err := wallet.Derive(derivationPath, false)
+		if err != nil {
+			return EnclaveManagedKey{}, err
+		}
+
+		privateKey, err = wallet.PrivateKey(account)
+		if err != nil {
+			return EnclaveManagedKey{}, err
+		}
+	} else {
+		var err error
+		privateKey, err = crypto.GenerateKey()
+		if err != nil {
+			return EnclaveManagedKey{}, err
+		}
+	}
+
+	uuid := utils.GenerateUUID()
+
+	key := &keystore.Key{
+		Id:         uuid,
+		Address:    crypto.PubkeyToAddress(privateKey.PublicKey),
+		PrivateKey: privateKey,
+	}
+
+	enclaveManagedKey := EnclaveManagedKey{
+		KeyId:      key.Id.String(),
+		Address:    key.Address.Hex(),
+		PrivateKey: hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
+	}
+
+	// 索引自增
+	atomic.AddUint32(&k.fromPathIndex, 1)
+
+	return enclaveManagedKey, nil
+}
+
+func (k *Keeper) isReady() (err error) {
 	if len(k.encryptionKey) == 0 {
-		count := viper.GetInt("keeper.seed.count")
-		err = errors.New(fmt.Sprintf("encryption seeds absent, expected %d, got %d", count, len(k.seeds)))
+		err = errors.New(fmt.Sprintf("encryption seeds absent, expected %d, got %d", k.count, len(k.seeds)))
 		return
 	}
 
@@ -103,21 +179,18 @@ func (k *Keeper) SetEncryptionSeed(seed string) error {
 	k.mtx.Lock()
 	defer k.mtx.Unlock()
 
-	count := viper.GetInt("keeper.seed.count")
-	minSeedLen := viper.GetInt("keeper.seed.minSeedLen-seed-len")
-	maxSeedLen := viper.GetInt("keeper.seed.maxSeedLen-seed-len")
-	if len(k.seeds) >= count {
+	if len(k.seeds) >= k.count {
 		return errors.New("seeds is exceeded")
 	}
 
-	if len(seed) > maxSeedLen || len(seed) < minSeedLen {
-		return errors.New(fmt.Sprintf("key's length should between %d and %d", minSeedLen, maxSeedLen))
+	if len(seed) > k.maxSeedLen || len(seed) < k.minSeedLen {
+		return errors.New(fmt.Sprintf("key's length should between %d and %d", k.minSeedLen, k.maxSeedLen))
 	}
 
 	k.seeds = append(k.seeds, seed)
 
 	// 生成加密 key
-	if len(k.seeds) == count {
+	if len(k.seeds) == k.count {
 		// 对种子排序，设置种子不需要关注顺序
 		sort.Slice(k.seeds, func(i, j int) bool {
 			return strings.Compare(k.seeds[i], k.seeds[j]) >= 0
@@ -136,7 +209,7 @@ func (k *Keeper) SetEncryptionSeed(seed string) error {
 }
 
 func (k *Keeper) EncryptPrivateKey(privateKey string) (hexedEncrypted string, err error) {
-	err = k.IsReady()
+	err = k.isReady()
 	if err != nil {
 		return
 	}
@@ -153,7 +226,7 @@ func (k *Keeper) EncryptPrivateKey(privateKey string) (hexedEncrypted string, er
 }
 
 func (k *Keeper) DecryptPrivateKey(hexedEncrypted string) (decrypted string, err error) {
-	err = k.IsReady()
+	err = k.isReady()
 	if err != nil {
 		return
 	}
