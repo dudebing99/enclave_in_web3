@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type EnclaveManagedKey struct {
@@ -76,7 +77,7 @@ func (k *Keeper) AddKey(enclaveManagedKey EnclaveManagedKey, ignoreExisted bool)
 
 	k.keeper.Store(keyId, enclaveManagedKey)
 
-	k.number++
+	atomic.AddUint32(&k.number, 1)
 
 	return nil
 }
@@ -160,7 +161,7 @@ func (k *Keeper) GenerateAddress() (EnclaveManagedKey, error) {
 	}
 
 	// 索引自增
-	k.fromPathIndex++
+	atomic.AddUint32(&k.fromPathIndex, 1)
 
 	return enclaveManagedKey, nil
 }
