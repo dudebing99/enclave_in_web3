@@ -6,3 +6,5 @@ package utils
 // 即可。 例如，管理 100 万个密钥所需内存不超过 300 MB
 const MaxPrivateKeys uint32 = 1000000
 const MaxNumberInNewAddress uint32 = 100
+
+const HdPathPrefix = "m/44'/60'/0'/0/" // ETH 地址

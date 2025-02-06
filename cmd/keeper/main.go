@@ -48,12 +48,19 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		showPrivateKey := req.ShowPrivateKey
 		keyId := req.KeyId
 
-		enclaveManagedKey := keeper.Generate()
+		var enclaveManagedKey key_manage.EnclaveManagedKey
+		enclaveManagedKey, err = keeper.GenerateKey()
+		if err != nil {
+			log.Println("generate key error: ", err)
+			// 异常处理
+			internalError.ErrorMsg = fmt.Sprint("generate key error: ", err)
+			goto InternalError
+		}
 		if len(keyId) != 0 {
 			enclaveManagedKey.KeyId = keyId
 		}
 		// 添加私钥
-		err := keeper.AddKey(enclaveManagedKey, false)
+		err = keeper.AddKey(enclaveManagedKey, false)
 		if err != nil {
 			log.Println("add key error: ", err)
 			// 异常处理
@@ -164,8 +171,16 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		number := req.Number
 		rsp := make(dtos.GenerateAddressRsp, 0)
 
+		var enclaveManagedKey key_manage.EnclaveManagedKey
+
 		for i := 0; i < int(number); i++ {
-			enclaveManagedKey := keeper.Generate()
+			enclaveManagedKey, err = keeper.GenerateAddress()
+			if err != nil {
+				log.Println("generate address error: ", err)
+				// 异常处理
+				internalError.ErrorMsg = fmt.Sprint("generate address: ", err)
+				goto InternalError
+			}
 			// 添加私钥
 			err := keeper.AddKey(enclaveManagedKey, false)
 			if err != nil {
@@ -258,14 +273,6 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
 
 		// 需要先解密
-		err = keeper.IsReady()
-		if err != nil {
-			log.Println("not ready: ", err)
-			// 异常处理
-			internalError.ErrorMsg = fmt.Sprint("not ready: ", err)
-			goto InternalError
-		}
-
 		privateKey, err := keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
 		if err != nil {
 			log.Println("decrypt private key error: ", err)

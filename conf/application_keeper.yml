@@ -3,6 +3,9 @@ keeper:
   max-private-keys: 1000000
   # 加密种子参数
   seed:
+    # 是否作为 HD 钱包的种子
+    used-as-hd-seed: false
+    from-path-index: 0
     # 种子数量
     count: 2
     # 十六进制种子长度
