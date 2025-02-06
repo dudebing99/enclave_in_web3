@@ -7,4 +7,4 @@ package utils
 const MaxPrivateKeys uint32 = 1000000
 const MaxNumberInNewAddress uint32 = 100
 
-const HdPathPrefix = "m/44'/60'/0'/0/" // ETH 地址
+const HdPathPrefix = "m/44'/60'/0'/0/" // TODO: 目前暂只支持以太坊系列地址

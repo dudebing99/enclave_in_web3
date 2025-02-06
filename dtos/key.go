@@ -32,6 +32,7 @@ type SetEncryptionSeedRsp struct {
 type GenerateAddressReq struct {
 	ShowPrivateKey bool   `json:"show_private_key"` // 加密后的私钥
 	Number         uint32 `json:"number"`           // 支持批量生成地址
+	IsEphemeral    bool   `json:"is_ephemeral"`     // 瞬时（默认：否）
 }
 
 type Address struct {

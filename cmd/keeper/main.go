@@ -48,8 +48,7 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		showPrivateKey := req.ShowPrivateKey
 		keyId := req.KeyId
 
-		var enclaveManagedKey key_manage.EnclaveManagedKey
-		enclaveManagedKey, err = keeper.GenerateKey()
+		enclaveManagedKey, err := keeper.GenerateKey()
 		if err != nil {
 			log.Println("generate key error: ", err)
 			// 异常处理
@@ -169,25 +168,27 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		_ = json.Unmarshal(reqJson, &req)
 
 		number := req.Number
+		isEphemeral := req.IsEphemeral
 		rsp := make(dtos.GenerateAddressRsp, 0)
 
-		var enclaveManagedKey key_manage.EnclaveManagedKey
-
 		for i := 0; i < int(number); i++ {
-			enclaveManagedKey, err = keeper.GenerateAddress()
+			enclaveManagedKey, err := keeper.GenerateAddress()
 			if err != nil {
 				log.Println("generate address error: ", err)
 				// 异常处理
 				internalError.ErrorMsg = fmt.Sprint("generate address: ", err)
 				goto InternalError
 			}
-			// 添加私钥
-			err := keeper.AddKey(enclaveManagedKey, false)
-			if err != nil {
-				log.Println("add key error: ", err)
-				// 异常处理
-				internalError.ErrorMsg = fmt.Sprint("add key error: ", err)
-				goto InternalError
+
+			// 非瞬时情形下，在 Keeper 中添加私钥
+			if !isEphemeral {
+				err := keeper.AddKey(enclaveManagedKey, false)
+				if err != nil {
+					log.Println("add key error: ", err)
+					// 异常处理
+					internalError.ErrorMsg = fmt.Sprint("add key error: ", err)
+					goto InternalError
+				}
 			}
 
 			encryptedKey, err := keeper.EncryptPrivateKey(enclaveManagedKey.PrivateKey)
