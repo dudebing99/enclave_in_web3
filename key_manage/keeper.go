@@ -90,13 +90,13 @@ func (k *Keeper) Generate() EnclaveManagedKey {
 }
 
 func (k *Keeper) IsReady() (err error) {
-	count := viper.GetInt("keeper.seed.count")
-	if len(k.seeds) != count {
+	if len(k.encryptionKey) == 0 {
+		count := viper.GetInt("keeper.seed.count")
 		err = errors.New(fmt.Sprintf("encryption seeds absent, expected %d, got %d", count, len(k.seeds)))
 		return
 	}
 
-	return nil
+	return
 }
 
 func (k *Keeper) SetEncryptionSeed(seed string) error {
