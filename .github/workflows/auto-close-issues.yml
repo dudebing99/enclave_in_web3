@@ -1,0 +1,39 @@
+name: Auto Close Related Issues
+
+on:
+  pull_request:
+    types:
+      - closed
+
+jobs:
+  close-issues:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write  # 允许写入 Issue（关闭 Issue）
+      pull-requests: read  # 读取 PR 详情
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Get issue number from PR description
+        id: issue-number
+        run: |
+          ISSUE_NUMBER=$(gh pr view ${{ github.event.pull_request.number }} --json body --jq '.body | capture("#(?<issue>[0-9]+)").issue')
+          if [[ -z "$ISSUE_NUMBER" ]]; then
+            echo "No issue found in PR description. Skipping..."
+            exit 0
+          fi
+          echo "ISSUE_NUMBER=$ISSUE_NUMBER" >> $GITHUB_ENV
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Close linked issue
+        if: env.ISSUE_NUMBER != ''
+        uses: peter-evans/close-issue@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          issue-number: ${{ env.ISSUE_NUMBER }}
+          close-reason: completed
+          comment: "This issue is closed because the related PR #${{ github.event.pull_request.number }} has been merged. 🎉"

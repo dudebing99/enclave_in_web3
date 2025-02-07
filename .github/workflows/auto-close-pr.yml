@@ -1,3 +1,5 @@
+name: Auto Close PR
+
 on:
   pull_request_review:
     types: [submitted]
