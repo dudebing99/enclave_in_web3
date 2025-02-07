@@ -223,15 +223,28 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		reqJson := msg
 		_ = json.Unmarshal(reqJson, &req)
 		keyId := req.KeyId
+		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
 		message := req.Message
 		needToHash := req.NeedToHash
 
-		privateKey, err := keeper.Get(keyId)
-		if err != nil {
-			log.Println("get key error: ", err)
-			// 异常处理
-			internalError.ErrorMsg = err.Error()
-			goto InternalError
+		privateKey := ""
+		if len(encodedEncryptedPrivateKey) != 0 {
+			// 需要先解密
+			privateKey, err = keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
+			if err != nil {
+				log.Println("decrypt private key error: ", err)
+				// 异常处理
+				internalError.ErrorMsg = fmt.Sprint("decrypt private key error: ", err)
+				goto InternalError
+			}
+		} else {
+			privateKey, err = keeper.Get(keyId)
+			if err != nil {
+				log.Println("get key error: ", err)
+				// 异常处理
+				internalError.ErrorMsg = err.Error()
+				goto InternalError
+			}
 		}
 
 		// 去掉前缀 0x
@@ -325,15 +338,28 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		reqJson := msg
 		_ = json.Unmarshal(reqJson, &req)
 		keyId := req.KeyId
+		encodedEncryptedPrivateKey := req.PrivateKey
 		chainId := req.ChainId
 		rawTx := req.RawTx
 
-		privateKey, err := keeper.Get(keyId)
-		if err != nil {
-			log.Println("get key error: ", err)
-			// 异常处理
-			internalError.ErrorMsg = err.Error()
-			goto InternalError
+		privateKey := ""
+		if len(encodedEncryptedPrivateKey) != 0 {
+			// 需要先解密
+			privateKey, err = keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
+			if err != nil {
+				log.Println("decrypt private key error: ", err)
+				// 异常处理
+				internalError.ErrorMsg = fmt.Sprint("decrypt private key error: ", err)
+				goto InternalError
+			}
+		} else {
+			privateKey, err = keeper.Get(keyId)
+			if err != nil {
+				log.Println("get key error: ", err)
+				// 异常处理
+				internalError.ErrorMsg = err.Error()
+				goto InternalError
+			}
 		}
 
 		// 去掉前缀 0x
