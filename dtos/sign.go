@@ -2,6 +2,7 @@ package dtos
 
 type SignMessageReq struct {
 	KeyId      string `json:"key_id"`
+	PrivateKey string `json:"private_key"`
 	Message    string `json:"message"`
 	NeedToHash bool   `json:"need_to_hash"`
 }
@@ -11,9 +12,10 @@ type SignMessageRsp struct {
 }
 
 type SignTransactionReq struct {
-	KeyId   string `json:"key_id"`
-	ChainId uint32 `json:"chain_id"`
-	RawTx   string `json:"raw_tx"`
+	KeyId      string `json:"key_id"`
+	PrivateKey string `json:"private_key"`
+	ChainId    uint32 `json:"chain_id"`
+	RawTx      string `json:"raw_tx"`
 }
 
 type SignTransactionRsp struct {

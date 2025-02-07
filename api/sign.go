@@ -18,6 +18,11 @@ type SignController struct {
 func (controller *SignController) Setup() {
 	handle := controller.Router.Group("sign")
 	{
+		/*
+			① 如果私钥已经保存在 Keeper 中（包含直接生成和导入），接口中通过指定参数 KeyId 去关联对应的私钥
+			② 如果是生成的瞬时私钥，即，Keeper 中无此私钥，接口中通过指定参数 PrivateKey 将已加密的私钥传给 Keeper，Keeper
+			解密之后，即用即丢
+		*/
 		handle.POST("message", controller.signMessage)
 		handle.POST("transaction", controller.signTransaction)
 	}
