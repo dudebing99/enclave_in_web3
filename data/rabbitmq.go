@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"github.com/golang/glog"
 	"github.com/jinzhu/gorm"
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/spf13/viper"
-	"github.com/streadway/amqp"
 	"sync"
 )
 

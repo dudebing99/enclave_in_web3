@@ -12,8 +12,8 @@ require (
 	github.com/jinzhu/gorm v1.9.16
 	github.com/mdlayher/vsock v1.2.1
 	github.com/miguelmota/go-ethereum-hdwallet v0.1.2
+	github.com/rabbitmq/amqp091-go v1.10.0
 	github.com/spf13/viper v1.18.2
-	github.com/streadway/amqp v1.1.0
 	github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
 	golang.org/x/crypto v0.16.0
 	golang.org/x/sys v0.15.0
