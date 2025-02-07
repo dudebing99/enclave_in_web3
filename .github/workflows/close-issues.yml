@@ -1,0 +1,16 @@
+name: Close related issues
+
+on:
+  pull_request:
+    types:
+      - closed
+
+jobs:
+  close-issues:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close linked issues
+        uses: peter-evans/close-issue@v2
+        with:
+          comment: "This issue is closed because the related PR has been merged. 🎉"
+          close: true
