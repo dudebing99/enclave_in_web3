@@ -31,7 +31,7 @@ type Keeper struct {
 	seeds         []string
 	encryptionKey []byte
 
-	fromPathIndex uint32
+	hdWalletIndex uint32
 	count         int
 	minSeedLen    int
 	maxSeedLen    int
@@ -48,7 +48,7 @@ func NewKeeper() *Keeper {
 	return &Keeper{
 		number: 0,
 
-		fromPathIndex: fromPathIndex,
+		hdWalletIndex: fromPathIndex,
 		count:         count,
 		minSeedLen:    minSeedLen,
 		maxSeedLen:    maxSeedLen,
@@ -124,7 +124,7 @@ func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 			return EnclaveManagedKey{}, err
 		}
 
-		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, k.fromPathIndex)
+		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, k.hdWalletIndex)
 		derivationPath := hdwallet.MustParseDerivationPath(path)
 
 		account, err := wallet.Derive(derivationPath, false)
@@ -156,11 +156,52 @@ func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 		KeyId:         key.Id.String(),
 		Address:       key.Address.Hex(),
 		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
-		HdWalletIndex: k.fromPathIndex,
+		HdWalletIndex: k.hdWalletIndex,
 	}
 
 	// 索引自增
-	atomic.AddUint32(&k.fromPathIndex, 1)
+	atomic.AddUint32(&k.hdWalletIndex, 1)
+
+	return enclaveManagedKey, nil
+}
+
+func (k *Keeper) GenerateHdWalletAddressWithIndex(hdWalletIndex uint32) (EnclaveManagedKey, error) {
+	if err := k.isReady(); err != nil {
+		return EnclaveManagedKey{}, err
+	}
+
+	wallet, err := hdwallet.NewFromSeed(k.encryptionKey)
+	if err != nil {
+		return EnclaveManagedKey{}, err
+	}
+
+	path := fmt.Sprintf("%s%d", utils.HdPathPrefix, hdWalletIndex)
+	derivationPath := hdwallet.MustParseDerivationPath(path)
+
+	account, err := wallet.Derive(derivationPath, false)
+	if err != nil {
+		return EnclaveManagedKey{}, err
+	}
+
+	privateKey, err := wallet.PrivateKey(account)
+	if err != nil {
+		return EnclaveManagedKey{}, err
+	}
+
+	uuid := utils.GenerateUUID()
+
+	key := &keystore.Key{
+		Id:         uuid,
+		Address:    crypto.PubkeyToAddress(privateKey.PublicKey),
+		PrivateKey: privateKey,
+	}
+
+	enclaveManagedKey := EnclaveManagedKey{
+		KeyId:         key.Id.String(),
+		Address:       key.Address.Hex(),
+		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
+		HdWalletIndex: hdWalletIndex,
+	}
 
 	return enclaveManagedKey, nil
 }
