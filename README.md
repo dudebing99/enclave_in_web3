@@ -4,6 +4,30 @@
 ![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/go.yml/badge.svg)
 ![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/docker-image.yml/badge.svg)
 
+## 使用场景
+
+- 在去中心化应用中，一般采用中心化+去中心化混合架构。在中心化后台服务进行业务处理时，需要使用指定合约预设的签名地址对业务数据
+进行签名，然后将签名数据在去中心化的合约中进行验签
+
+举例：在一个 NFT 抢购应用中
+
+1. 当用户发起抢购时，后台服务会根据预设的各项条件进行判断，使用指定的签名地址生成包含 NFT 属性的签名数据
+2. 用户支付代币并携带签名数据与合约进行交互
+3. 合约即可对签名数据进行验证并做相应的处理
+
+- 交易所热钱包管理
+
+通过在 Keeper 中生成私钥，获取对应的地址和加密之后的私钥。开发、运维、客服人员在可以不需要接触热钱包的前提下实现对热钱包地址
+的配置、使用。例如，当用户提现时，需要从热钱包给用户指定的链上地址转账，只需要调用 Keeper 的签名或者转账接口即可实现
+
+- 交易所用户钱包管理
+
+参考 “交易所热钱包管理”
+
+## 使用技巧
+
+- 如果想节省硬件资源，生成瞬时地址，签名时携带加密之后的私钥去请求 Keeper 签名
+- 如果想简化大量的用户钱包管理，使用 HD 方式即可
 
 ## ENCLAVE CLIENT
 
