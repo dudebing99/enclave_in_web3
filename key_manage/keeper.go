@@ -17,9 +17,10 @@ import (
 )
 
 type EnclaveManagedKey struct {
-	KeyId      string
-	Address    string
-	PrivateKey string
+	KeyId         string
+	Address       string
+	PrivateKey    string
+	HdWalletIndex uint32
 }
 
 type Keeper struct {
@@ -30,7 +31,6 @@ type Keeper struct {
 	seeds         []string
 	encryptionKey []byte
 
-	usedAsHdSeed  bool
 	fromPathIndex uint32
 	count         int
 	minSeedLen    int
@@ -40,7 +40,6 @@ type Keeper struct {
 }
 
 func NewKeeper() *Keeper {
-	usedAsHdSeed := viper.GetBool("keeper.seed.used-as-hd-seed")
 	fromPathIndex := viper.GetUint32("keeper.seed.from-path-index")
 	count := viper.GetInt("keeper.seed.count")
 	minSeedLen := viper.GetInt("keeper.seed.minSeedLen-seed-len")
@@ -49,7 +48,6 @@ func NewKeeper() *Keeper {
 	return &Keeper{
 		number: 0,
 
-		usedAsHdSeed:  usedAsHdSeed,
 		fromPathIndex: fromPathIndex,
 		count:         count,
 		minSeedLen:    minSeedLen,
@@ -113,10 +111,10 @@ func (k *Keeper) GenerateKey() (EnclaveManagedKey, error) {
 	return enclaveManagedKey, nil
 }
 
-func (k *Keeper) GenerateAddress() (EnclaveManagedKey, error) {
+func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 	var privateKey *ecdsa.PrivateKey
 
-	if k.usedAsHdSeed {
+	if isHdWallet {
 		if err := k.isReady(); err != nil {
 			return EnclaveManagedKey{}, err
 		}
@@ -155,9 +153,10 @@ func (k *Keeper) GenerateAddress() (EnclaveManagedKey, error) {
 	}
 
 	enclaveManagedKey := EnclaveManagedKey{
-		KeyId:      key.Id.String(),
-		Address:    key.Address.Hex(),
-		PrivateKey: hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
+		KeyId:         key.Id.String(),
+		Address:       key.Address.Hex(),
+		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
+		HdWalletIndex: k.fromPathIndex,
 	}
 
 	// 索引自增

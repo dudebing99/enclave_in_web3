@@ -169,10 +169,11 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		number := req.Number
 		isEphemeral := req.IsEphemeral
+		isHdWallet := req.IsHdWallet
 		rsp := make(dtos.GenerateAddressRsp, 0)
 
 		for i := 0; i < int(number); i++ {
-			enclaveManagedKey, err := keeper.GenerateAddress()
+			enclaveManagedKey, err := keeper.GenerateAddress(isHdWallet)
 			if err != nil {
 				log.Println("generate address error: ", err)
 				// 异常处理
@@ -200,9 +201,10 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 			}
 
 			rsp = append(rsp, dtos.Address{
-				KeyId:      enclaveManagedKey.KeyId,
-				Address:    enclaveManagedKey.Address,
-				PrivateKey: encryptedKey,
+				KeyId:         enclaveManagedKey.KeyId,
+				Address:       enclaveManagedKey.Address,
+				PrivateKey:    encryptedKey,
+				HdWalletIndex: enclaveManagedKey.HdWalletIndex,
 			})
 		}
 
@@ -285,6 +287,7 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		keyId := req.KeyId
 		address := req.Address
 		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
+		hdWalletIndex := req.HdWalletIndex
 
 		// 需要先解密
 		privateKey, err := keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
@@ -305,9 +308,10 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		// 添加私钥
 		enclaveManagedKey := key_manage.EnclaveManagedKey{
-			KeyId:      keyId,
-			Address:    address,
-			PrivateKey: privateKey,
+			KeyId:         keyId,
+			Address:       address,
+			PrivateKey:    privateKey,
+			HdWalletIndex: hdWalletIndex,
 		}
 		err = keeper.AddKey(enclaveManagedKey, true)
 		if err != nil {

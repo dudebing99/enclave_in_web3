@@ -33,20 +33,23 @@ type GenerateAddressReq struct {
 	ShowPrivateKey bool   `json:"show_private_key"` // 加密后的私钥
 	Number         uint32 `json:"number"`           // 支持批量生成地址
 	IsEphemeral    bool   `json:"is_ephemeral"`     // 瞬时（默认：否）
+	IsHdWallet     bool   `json:"is_hd_wallet"`     // HD 钱包类型（默认：否）
 }
 
 type Address struct {
-	KeyId      string `json:"key_id"`
-	Address    string `json:"address"`
-	PrivateKey string `json:"private_key"` // 加密后的私钥
+	KeyId         string `json:"key_id"`
+	Address       string `json:"address"`
+	PrivateKey    string `json:"private_key"` // 加密后的私钥
+	HdWalletIndex uint32 `json:"hd_wallet_index"`
 }
 
 type GenerateAddressRsp []Address
 
 type AddAddressReq struct {
-	KeyId      string `json:"key_id"`
-	Address    string `json:"address"`
-	PrivateKey string `json:"private_key"` // 加密后的私钥
+	KeyId         string `json:"key_id"`
+	Address       string `json:"address"`
+	PrivateKey    string `json:"private_key"` // 加密后的私钥
+	HdWalletIndex uint32 `json:"hd_wallet_index"`
 }
 
 type AddAddressRsp struct {
