@@ -169,10 +169,11 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		number := req.Number
 		isEphemeral := req.IsEphemeral
+		isHdWallet := req.IsHdWallet
 		rsp := make(dtos.GenerateAddressRsp, 0)
 
 		for i := 0; i < int(number); i++ {
-			enclaveManagedKey, err := keeper.GenerateAddress()
+			enclaveManagedKey, err := keeper.GenerateAddress(isHdWallet)
 			if err != nil {
 				log.Println("generate address error: ", err)
 				// 异常处理
@@ -200,9 +201,10 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 			}
 
 			rsp = append(rsp, dtos.Address{
-				KeyId:      enclaveManagedKey.KeyId,
-				Address:    enclaveManagedKey.Address,
-				PrivateKey: encryptedKey,
+				KeyId:         enclaveManagedKey.KeyId,
+				Address:       enclaveManagedKey.Address,
+				PrivateKey:    encryptedKey,
+				HdWalletIndex: enclaveManagedKey.HdWalletIndex,
 			})
 		}
 
@@ -223,11 +225,18 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		reqJson := msg
 		_ = json.Unmarshal(reqJson, &req)
 		keyId := req.KeyId
+		hdWalletIndex := req.HdWalletIndex
 		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
 		message := req.Message
 		needToHash := req.NeedToHash
 
 		privateKey := ""
+		/*
+			① 提供了加密的私钥，用私钥
+			② 未提供加密的私钥
+				a) 提供了 KeyId，查找 KeyId 对应的私钥
+				b) 未提供 KeyId，根据 HdWalletIndex 去生成私钥
+		*/
 		if len(encodedEncryptedPrivateKey) != 0 {
 			// 需要先解密
 			privateKey, err = keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
@@ -238,12 +247,24 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 				goto InternalError
 			}
 		} else {
-			privateKey, err = keeper.Get(keyId)
-			if err != nil {
-				log.Println("get key error: ", err)
-				// 异常处理
-				internalError.ErrorMsg = err.Error()
-				goto InternalError
+			if len(keyId) != 0 {
+				privateKey, err = keeper.Get(keyId)
+				if err != nil {
+					log.Println("get key error: ", err)
+					// 异常处理
+					internalError.ErrorMsg = err.Error()
+					goto InternalError
+				}
+			} else {
+				enclaveManagedKey, err := keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
+				if err != nil {
+					log.Println("generate address error: ", err)
+					// 异常处理
+					internalError.ErrorMsg = fmt.Sprint("generate address: ", err)
+					goto InternalError
+				}
+
+				privateKey = enclaveManagedKey.PrivateKey
 			}
 		}
 
@@ -285,6 +306,7 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		keyId := req.KeyId
 		address := req.Address
 		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
+		hdWalletIndex := req.HdWalletIndex
 
 		// 需要先解密
 		privateKey, err := keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
@@ -305,9 +327,10 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		// 添加私钥
 		enclaveManagedKey := key_manage.EnclaveManagedKey{
-			KeyId:      keyId,
-			Address:    address,
-			PrivateKey: privateKey,
+			KeyId:         keyId,
+			Address:       address,
+			PrivateKey:    privateKey,
+			HdWalletIndex: hdWalletIndex,
 		}
 		err = keeper.AddKey(enclaveManagedKey, true)
 		if err != nil {
@@ -338,6 +361,7 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		reqJson := msg
 		_ = json.Unmarshal(reqJson, &req)
 		keyId := req.KeyId
+		hdWalletIndex := req.HdWalletIndex
 		encodedEncryptedPrivateKey := req.PrivateKey
 		chainId := req.ChainId
 		rawTx := req.RawTx
@@ -353,12 +377,24 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 				goto InternalError
 			}
 		} else {
-			privateKey, err = keeper.Get(keyId)
-			if err != nil {
-				log.Println("get key error: ", err)
-				// 异常处理
-				internalError.ErrorMsg = err.Error()
-				goto InternalError
+			if len(keyId) != 0 {
+				privateKey, err = keeper.Get(keyId)
+				if err != nil {
+					log.Println("get key error: ", err)
+					// 异常处理
+					internalError.ErrorMsg = err.Error()
+					goto InternalError
+				}
+			} else {
+				enclaveManagedKey, err := keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
+				if err != nil {
+					log.Println("generate address error: ", err)
+					// 异常处理
+					internalError.ErrorMsg = fmt.Sprint("generate address: ", err)
+					goto InternalError
+				}
+
+				privateKey = enclaveManagedKey.PrivateKey
 			}
 		}
 

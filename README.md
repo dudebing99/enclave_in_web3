@@ -225,7 +225,8 @@ curl --location 'http://localhost:10000/api/key/generate_address' \
     "data": {
         "key_id": "6859c95b-92df-4058-9e7c-75192b369cb5",
         "address": "0x7Dd4680922A2600046f231e88F702515AE716b06",
-        "private_key": "63cd11211f1aa0d29a14258acc1ce39d01ee22eecae61424613b87b555b6c9b152b653435be00c3109aa869a3e5fbd8ce0e93ef78a9ab27f0583e4863eadd5d736e4bc7f5b33f5b13eeea611e98677ac"
+        "private_key": "63cd11211f1aa0d29a14258acc1ce39d01ee22eecae61424613b87b555b6c9b152b653435be00c3109aa869a3e5fbd8ce0e93ef78a9ab27f0583e4863eadd5d736e4bc7f5b33f5b13eeea611e98677ac",
+        "hd_wallet_index": 0
     },
     "error_code": 0,
     "error_msg": "ok",

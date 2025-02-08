@@ -3,8 +3,7 @@ keeper:
   max-private-keys: 1000000
   # 加密种子参数
   seed:
-    # 是否作为 HD 钱包的种子
-    used-as-hd-seed: false
+    # HD 钱包派生路径(m / purpose' / coin_type' / account' / change / address_index)最后一个字段起始索引
     from-path-index: 0
     # 种子数量
     count: 2
