@@ -2,9 +2,9 @@
 
 #nitro-cli terminate-enclave --enclave-id $(nitro-cli describe-enclaves | jq -r ".[0].EnclaveID")
 
-docker build . -t enclave_keeper:latest -f dockerfile_keeper
+docker build --progress=plain . -t enclave_keeper:latest -f dockerfile_keeper
 
-docker build . -t enclave_client:latest  -f dockerfile_client
+docker build --progress=plain . -t enclave_client:latest  -f dockerfile_client
 
 yes | docker image prune
 
