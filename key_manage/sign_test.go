@@ -15,7 +15,7 @@ func TestSignMessage(t *testing.T) {
 
 	fmt.Println("signature: ", signature)
 
-	if signature != "168d885cf992d7cc1b7831a65ae184b23f21548897477cf9b452243baa21bbf1216734d953a549c7b5014e33cfd6d84d4c0df1cae80c0725a12e884ac442a52e1c" {
+	if signature != "0x168d885cf992d7cc1b7831a65ae184b23f21548897477cf9b452243baa21bbf1216734d953a549c7b5014e33cfd6d84d4c0df1cae80c0725a12e884ac442a52e1c" {
 		t.Fatal("sign message failed")
 	}
 }
