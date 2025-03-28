@@ -115,7 +115,7 @@ func (mgr *SQLDBMgr) Close() {
 type DbLogger struct {
 }
 
-func (logger *DbLogger) Print(values ...interface{}) {
+func (logger *DbLogger) Print(values ...any) {
 	//glog.Info(gorm.LogFormatter(values...)...)
 	fmt.Println(gorm.LogFormatter(values...)...)
 }

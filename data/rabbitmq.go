@@ -128,7 +128,7 @@ func (mgr *RabbitMqMgr) Close() {
 type RabbitMqLogger struct {
 }
 
-func (logger *RabbitMqLogger) Print(values ...interface{}) {
+func (logger *RabbitMqLogger) Print(values ...any) {
 	//glog.Info(gorm.LogFormatter(values...)...)
 	fmt.Println(gorm.LogFormatter(values...)...)
 }
