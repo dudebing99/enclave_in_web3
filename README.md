@@ -7,7 +7,7 @@
 ## 使用场景
 
 - 在去中心化应用中，一般采用中心化+去中心化混合架构。在中心化后台服务进行业务处理时，需要使用指定合约预设的签名地址对业务数据
-进行签名，然后将签名数据在去中心化的合约中进行验签
+  进行签名，然后将签名数据在去中心化的合约中进行验签
 
 举例：在一个 NFT 抢购应用中
 
@@ -55,13 +55,13 @@ curl http://localhost:10000/api/health -s | jq
 curl http://localhost:10000/api/key/generate -X POST -d '{}' -s | jq
 {
   "data": {
-    "key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34",
-    "address": "0x76693f38c23dF786756ff9C55B0AcFFE245b680f",
+    "key_id": "c39bb0aa-6bb7-49f8-8e72-e52804116be4",
+    "address": "0x9B4cdDc18468d31ea1bE45F3d106791D9fcfBB11",
     "private_key": ""
   },
   "error_code": 0,
   "error_msg": "ok",
-  "req_id": "a4714da01c2705d"
+  "req_id": "6f28005c98bb76f"
 }
 ```
 
@@ -100,14 +100,14 @@ curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c7
 示例请求
 
 ```bash
-curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
+curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
 {
   "data": {
     "signature": "168d885cf992d7cc1b7831a65ae184b23f21548897477cf9b452243baa21bbf1216734d953a549c7b5014e33cfd6d84d4c0df1cae80c0725a12e884ac442a52e1c"
   },
   "error_code": 0,
   "error_msg": "ok",
-  "req_id": "920d94cf279f8a9"
+  "req_id": "edab97585da11aa"
 }
 ```
 
@@ -129,51 +129,27 @@ curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "b16a2659-a3
 
 示例请求
 
-1.使用 Java 生成交易，以 BSC 测试网为例
+1. 生成未签名的原始交易
 
-```java
-EthGetTransactionCount ethGetTransactionCount = web3j.ethGetTransactionCount(credentials.getAddress(), DefaultBlockParameterName.PENDING).send();
-BigInteger nonce =  ethGetTransactionCount.getTransactionCount();
-// 纯转账交易，data 可缺省
-// RawTransaction rawTransaction = RawTransaction.createEtherTransaction(nonce, gasPrice, gasLimit, to, value);
-
-// 如果转账交易携带数据或者本身为合约交易，data 自行先组装好
-RawTransaction raw = RawTransaction.createTransaction(
-        new BigInteger("16176"),
-        new BigInteger("5000000000"),
-        new BigInteger("30000"),
-        "0xCb75C706a45fefF971359F53dF7DD6dF47a41013",
-        new BigInteger("12580"),
-        "crasy");
-System.out.println(Numeric.toHexString(TransactionEncoder.encode(raw)));
-//0xe8823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef
-```
+略
 
 2.离线签名
 
 > BSC 主网：chain_id=65；测试网：chain_id=97
 
 ```bash
-curl http://localhost:10000/api/sign/transaction -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "chain_id": 97, "raw_tx": "e8823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef"}' -s | jq
+curl http://localhost:10000/api/sign/transaction -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "chain_id": 97, "raw_tx": "a202e0610101010194cb75c706a45feff971359f53df7dd6df47a410130180c0808080"}' -s | jq
 {
   "data": {
-    "signed_raw_tx": "f86c823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef81e5a090690d83f346b06e9301450f1923f7e89c425b166b45b26027be9465dfc0f540a032b242962b7028326cf906d1a88fe783466bff39035ef60f37260e369e26df15"
+    "signed_raw_tx": "b86302f860610101010194cb75c706a45feff971359f53df7dd6df47a410130180c080a05b6b436912df4cb188eab71acd303d2d3500907e106c7b8339d7c23deb9dcbe6a01e7f1a270eb72a8a683f8028e1176b3f58445c24e71522bf5e22adb65119b5aa"
   },
   "error_code": 0,
   "error_msg": "ok",
-  "req_id": "1af51811b72a5bb"
+  "req_id": "1e3c69ca9432fdb"
 }
 ```
 
 3.广播交易
-
-> Java 业务层广播，将上一步返回的数据组装好："0x" + <signed_raw_tx>
-
-```java
-EthSendTransaction ethSendTransaction = web3j.ethSendRawTransaction(hexValue).sendAsync().get();
-String transactionHash = ethSendTransaction.getTransactionHash();
-// poll for transaction response via org.web3j.protocol.Web3j.ethGetTransactionReceipt(<txHash>)
-```
 
 > 此处以直接调用 RPC 广播为例
 
@@ -184,7 +160,7 @@ curl --location 'https://endpoints.omniatech.io/v1/bsc/testnet/public' \
     "jsonrpc": "2.0",
     "method": "eth_sendRawTransaction",
     "params": [
-        "0xf86c823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef81e5a090690d83f346b06e9301450f1923f7e89c425b166b45b26027be9465dfc0f540a032b242962b7028326cf906d1a88fe783466bff39035ef60f37260e369e26df15"
+        "0xb86302f860610101010194cb75c706a45feff971359f53df7dd6df47a410130180c080a05b6b436912df4cb188eab71acd303d2d3500907e106c7b8339d7c23deb9dcbe6a01e7f1a270eb72a8a683f8028e1176b3f58445c24e71522bf5e22adb65119b5aa"
     ],
     "id": 1
 }'
