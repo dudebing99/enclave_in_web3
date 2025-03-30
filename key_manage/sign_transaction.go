@@ -60,7 +60,7 @@ func SignTransaction(rawTx string, chainId *big.Int, keyBytes string) (signedRaw
 	// - EIP-2930 access list transactions,
 	// - EIP-155 replay protected transactions, and
 	// - legacy Homestead transactions.
-	signedRawTx, err := types.SignTx(tx, types.NewEIP155Signer(chainId), privateKey)
+	signedRawTx, err := types.SignTx(tx, types.LatestSignerForChainID(chainId), privateKey)
 	if err != nil {
 		return signedRawTxStr, err
 	}
@@ -91,7 +91,7 @@ func SignTransaction2(rawTx string, chainId *big.Int, keyBytes string) (signedRa
 	// - EIP-2930 access list transactions,
 	// - EIP-155 replay protected transactions, and
 	// - legacy Homestead transactions.
-	signedRawTx, err := types.SignTx(tx, types.NewEIP155Signer(chainId), privateKey)
+	signedRawTx, err := types.SignTx(tx, types.LatestSignerForChainID(chainId), privateKey)
 	if err != nil {
 		return signedRawTxStr, err
 	}

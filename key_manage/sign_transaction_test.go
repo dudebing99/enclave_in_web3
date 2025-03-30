@@ -7,9 +7,9 @@ import (
 )
 
 func TestDecodeRLPTransaction(t *testing.T) {
-	rawTx := "e8823f3085012a05f20082753094cb75c706a45feff971359f53df7dd6df47a41013823124830cfaef"
+	rlpRawTx := "a202e0610101010194cb75c706a45feff971359f53df7dd6df47a410130180c0808080"
 
-	tx, err := DecodeRLPRawTransaction(rawTx)
+	tx, err := DecodeRLPRawTransaction(rlpRawTx)
 	if err != nil {
 		t.Fatal(err)
 	} else {
@@ -18,7 +18,7 @@ func TestDecodeRLPTransaction(t *testing.T) {
 	}
 
 	keyBytes := "aead75071f4a9437df36d08acdcbb78b8dca55d02f0631f33f72274e9ee45a98"
-	signedRawTxStr, err := SignTransaction(rawTx, big.NewInt(97), keyBytes)
+	signedRawTxStr, err := SignTransaction(rlpRawTx, big.NewInt(97), keyBytes)
 	fmt.Println(signedRawTxStr)
 
 	tx, err = DecodeRLPRawTransaction(signedRawTxStr)
@@ -31,7 +31,7 @@ func TestDecodeRLPTransaction(t *testing.T) {
 }
 
 func TestDecodeTransaction(t *testing.T) {
-	rawTx := "02ee820617823f2c8504a817c80084b2d05e0082520894cb75c706a45feff971359f53df7dd6df47a4101382312480c0"
+	rawTx := "02e0610101010194cb75c706a45feff971359f53df7dd6df47a410130180c0808080"
 	//02 e0 0101010101 94 cb75c706a45feff971359f53df7dd6df47a41013 0180c0 808080 	-- Go
 	//02 dd 0101010101 94 cb75c706a45feff971359f53df7dd6df47a41013 0180c0			-- Java
 	tx, err := DecodeRawTransaction(rawTx)
