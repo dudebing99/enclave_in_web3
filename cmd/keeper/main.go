@@ -364,7 +364,7 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		hdWalletIndex := req.HdWalletIndex
 		encodedEncryptedPrivateKey := req.PrivateKey
 		chainId := req.ChainId
-		rawTx := req.RawTx
+		rlpRawTx := req.RawTx
 
 		privateKey := ""
 		if len(encodedEncryptedPrivateKey) != 0 {
@@ -399,8 +399,8 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		}
 
 		// 去掉前缀 0x
-		rawTx = strings.TrimPrefix(rawTx, "0x")
-		signedRawTx, err := key_manage.SignTransaction(rawTx, big.NewInt(int64(chainId)), privateKey)
+		rlpRawTx = strings.TrimPrefix(rlpRawTx, "0x")
+		signedRawTx, err := key_manage.SignTransaction(rlpRawTx, big.NewInt(int64(chainId)), privateKey)
 		if err != nil {
 			log.Println("sign tx error: ", err)
 			// 异常处理

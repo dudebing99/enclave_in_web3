@@ -26,9 +26,9 @@ func DecodeRawTransaction(rawTx string) (tx *types.Transaction, err error) {
 	return tx, err
 }
 
-func DecodeRLPRawTransaction(rawTx string) (tx *types.Transaction, err error) {
+func DecodeRLPRawTransaction(rlpRawTx string) (tx *types.Transaction, err error) {
 	tx = new(types.Transaction)
-	rawTxBytes, err := hex.DecodeString(rawTx)
+	rawTxBytes, err := hex.DecodeString(rlpRawTx)
 	if err != nil {
 		return tx, err
 	}
@@ -43,8 +43,8 @@ func DecodeRLPRawTransaction(rawTx string) (tx *types.Transaction, err error) {
 	return tx, err
 }
 
-func SignTransaction(rawTx string, chainId *big.Int, keyBytes string) (signedRawTxStr string, err error) {
-	tx, err := DecodeRLPRawTransaction(rawTx)
+func SignTransaction(rlpRawTx string, chainId *big.Int, keyBytes string) (signedRawTxStr string, err error) {
+	tx, err := DecodeRLPRawTransaction(rlpRawTx)
 	if err != nil {
 		return signedRawTxStr, err
 	}
