@@ -1,8 +1,8 @@
 package key_manage
 
 import (
+	"encoding/hex"
 	"github.com/ethereum/go-ethereum/accounts"
-	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -30,5 +30,5 @@ func Sign(keyBytes string, message []byte, needToHash bool) (string, error) {
 		signature[64] = signature[64] + 27
 	}
 
-	return hexutil.Encode(signature), nil
+	return hex.EncodeToString(signature), nil
 }
