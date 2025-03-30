@@ -344,3 +344,7 @@ a3391039825c1ebbfa2f291343d6b2df8ec0915cc564bc212aebb72e87b5b43b
 - [部署一个 Nitro Enclave 示例环境，结合 KMS 实现私钥安全] https://github.com/hxhwing/Nitro-Enclave-Demo
 - [基于 Nitro Enclave 构建安全的可信执行环境] https://aws.amazon.com/cn/blogs/china/build-a-secure-and-trusted-execution-environment-based-on-nitro-enclave/
 - [kms tool] https://github.com/aws/aws-nitro-enclaves-sdk-c
+
+## 已知问题
+
+- rlp: too few elements ... 参考 `https://github.com/ethereum/go-ethereum/issues/26236`
