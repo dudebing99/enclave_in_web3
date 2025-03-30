@@ -11,8 +11,7 @@
 
 ```bash
 dnf install golang docker screen htop -y
-
-systemctl start docker
+usermod -aG docker root
 ```
 
 - Nitro CLI
@@ -22,12 +21,18 @@ dnf install aws-nitro-enclaves-cli -y
 dnf install aws-nitro-enclaves-cli-devel -y
 
 usermod -aG ne root
-usermod -aG docker root
 
 nitro-cli --version
+```
 
-systemctl enable --now nitro-enclaves-allocator.service
+- 配置服务自启动、启动服务
+
+```bash
 systemctl enable --now docker
+systemctl enable --now nitro-enclaves-allocator.service
+
+systemctl start docker
+systemctl start nitro-enclaves-allocator.service
 ```
 
 ### Setting
