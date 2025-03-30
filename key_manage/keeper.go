@@ -114,6 +114,8 @@ func (k *Keeper) GenerateKey() (EnclaveManagedKey, error) {
 func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 	var privateKey *ecdsa.PrivateKey
 
+	hdWalletIndex := uint32(0)
+
 	if isHdWallet {
 		if err := k.isReady(); err != nil {
 			return EnclaveManagedKey{}, err
@@ -124,7 +126,9 @@ func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 			return EnclaveManagedKey{}, err
 		}
 
-		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, k.hdWalletIndex)
+		hdWalletIndex = atomic.AddUint32(&k.hdWalletIndex, 1) - 1
+
+		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, hdWalletIndex)
 		derivationPath := hdwallet.MustParseDerivationPath(path)
 
 		account, err := wallet.Derive(derivationPath, false)
@@ -156,11 +160,8 @@ func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
 		KeyId:         key.Id.String(),
 		Address:       key.Address.Hex(),
 		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
-		HdWalletIndex: k.hdWalletIndex,
+		HdWalletIndex: hdWalletIndex,
 	}
-
-	// 索引自增
-	atomic.AddUint32(&k.hdWalletIndex, 1)
 
 	return enclaveManagedKey, nil
 }
