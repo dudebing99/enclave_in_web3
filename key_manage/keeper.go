@@ -42,8 +42,8 @@ type Keeper struct {
 func NewKeeper() *Keeper {
 	fromPathIndex := viper.GetUint32("keeper.seed.from-path-index")
 	count := viper.GetInt("keeper.seed.count")
-	minSeedLen := viper.GetInt("keeper.seed.minSeedLen-seed-len")
-	maxSeedLen := viper.GetInt("keeper.seed.maxSeedLen-seed-len")
+	minSeedLen := viper.GetInt("keeper.seed.min-seed-len")
+	maxSeedLen := viper.GetInt("keeper.seed.max-seed-len")
 
 	return &Keeper{
 		number: 0,
