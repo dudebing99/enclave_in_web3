@@ -181,7 +181,7 @@ curl --location 'https://endpoints.omniatech.io/v1/bsc/testnet/public' \
 示例请求
 
 ```bash
-curl --location 'http://localhost:10000/8ed8d7fe15437d09aeba8b757cc14cdc/api/key/set_encryption_seed' \
+curl --location 'http://localhost:10000/api/key/set_encryption_seed' \
 --header 'Content-Type: application/json' \
 --data '{"encryption_seed":"oXuVXyjjGR5YdmNxf&Qjut2b-6s*wnU!DOqPSAUW#(5k!rrYnn)uAc_DOL-VkENJU-"}'
 ```
