@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/mdlayher/vsock"
+	"github.com/spf13/viper"
 	"golang.org/x/sys/unix"
 	"io"
 	"log"
@@ -465,8 +466,9 @@ func main() {
 	}, false)
 	utils.CheckError(err)
 
-	// Listen for VM sockets connections on port 1024.
-	l, err := vsock.ListenContextID(unix.VMADDR_CID_ANY, 1024, nil)
+	// Listen for VM sockets connections on $port.
+	port := viper.GetUint32("keeper.seed.port")
+	l, err := vsock.ListenContextID(unix.VMADDR_CID_ANY, port, nil)
 	utils.CheckError(err)
 
 	defer func(l *vsock.Listener) {
