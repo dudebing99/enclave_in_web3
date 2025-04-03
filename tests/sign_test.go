@@ -20,3 +20,11 @@ func TestSignMessage(t *testing.T) {
 		t.Fatal("sign message failed")
 	}
 }
+
+func BenchmarkSignMessage(b *testing.B) {
+	message, _ := hex.DecodeString("a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3")
+
+	for n := 0; n < b.N; n++ {
+		key_manage.Sign("aead75071f4a9437df36d08acdcbb78b8dca55d02f0631f33f72274e9ee45a98", message, false)
+	}
+}

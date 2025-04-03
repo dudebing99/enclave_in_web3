@@ -9,6 +9,9 @@ enclave-client:
 enclave-keeper:
 	go build -o bin/enclave-keeper-$(DATE) ./cmd/keeper/main.go
 
+benchmark:
+	cd tests && go test -bench . -run '^$$' -benchtime 50000x -count 3 -cpu 2
+
 all: go-deps enclave-client enclave-keeper
 
 clean:
