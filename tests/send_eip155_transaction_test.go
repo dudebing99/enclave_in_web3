@@ -1,4 +1,4 @@
-package key_manage
+package tests
 
 import (
 	"context"

@@ -1,6 +1,7 @@
-package key_manage
+package tests
 
 import (
+	"enclave_in_web3/key_manage"
 	"encoding/hex"
 	"fmt"
 	"testing"
@@ -8,7 +9,7 @@ import (
 
 func TestSignMessage(t *testing.T) {
 	message, _ := hex.DecodeString("a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3")
-	signature, err := Sign("aead75071f4a9437df36d08acdcbb78b8dca55d02f0631f33f72274e9ee45a98", message, false)
+	signature, err := key_manage.Sign("aead75071f4a9437df36d08acdcbb78b8dca55d02f0631f33f72274e9ee45a98", message, false)
 	if err != nil {
 		t.Fatal(err)
 	}
