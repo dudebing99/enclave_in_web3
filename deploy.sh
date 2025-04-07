@@ -21,4 +21,4 @@ docker run --privileged -d --name enclave_client --network host enclave_client:l
 sleep 5
 
 # test
-curl http://localhost:10000/api/client -X POST -d '{"echo":"hello"}' -s | jq
+curl http://localhost:10000/api/test/client -X POST -s | jq

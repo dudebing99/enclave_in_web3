@@ -33,12 +33,12 @@
 
 ### 接口
 
-- Client 测试接口 `/api/client` `POST`
+- Client 测试接口 `/api/test/client` `POST`
 
 示例请求
 
 ```bash
-curl http://localhost:10000/api/client -X POST -s | jq
+curl http://localhost:10000/api/test/client -X POST -s | jq
 {
   "data": null,
   "error_code": 0,
@@ -47,12 +47,12 @@ curl http://localhost:10000/api/client -X POST -s | jq
 }
 ```
 
-- Keeper 测试接口 `/api/keeper` `POST`
+- Keeper 测试接口 `/api/test/keeper` `POST`
 
 示例请求
 
 ```bash
-curl http://localhost:10000/api/keeper -X POST -d '{"echo":"hello"}' -s | jq
+curl http://localhost:10000/api/test/keeper -X POST -d '{"echo":"hello"}' -s | jq
 {
   "data": {
     "echo": "hello",

@@ -18,6 +18,7 @@ func (controller *TestController) Setup() {
 	handle := controller.Router.Group("test")
 	{
 		handle.POST("client", controller.testClient)
+		handle.POST("keeper", controller.testKeeper)
 	}
 }
 
