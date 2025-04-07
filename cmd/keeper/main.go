@@ -490,7 +490,7 @@ func main() {
 	utils.CheckError(err)
 
 	// Listen for VM sockets connections on $port.
-	port := viper.GetUint32("keeper.seed.port")
+	port := viper.GetUint32("keeper.port")
 	l, err := vsock.ListenContextID(unix.VMADDR_CID_ANY, port, nil)
 	utils.CheckError(err)
 
