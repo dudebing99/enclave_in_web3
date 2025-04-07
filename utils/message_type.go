@@ -4,6 +4,8 @@ type MessageType uint32
 
 const (
 	UnknownMessageType MessageType = iota
+	TestKeeperReq
+	TestKeeperRsp
 	GenerateKeyReq
 	GenerateKeyRsp
 	SignMessageReq

@@ -33,14 +33,31 @@
 
 ### 接口
 
-- 服务健康检测接口 `/api/health` `GET` `POST`
+- Client 测试接口 `/api/client` `POST`
 
 示例请求
 
 ```bash
-curl http://localhost:10000/api/health -s | jq
+curl http://localhost:10000/api/client -X POST -s | jq
 {
   "data": null,
+  "error_code": 0,
+  "error_msg": "ok",
+  "req_id": "660f89fa334fd4d"
+}
+```
+
+- Keeper 测试接口 `/api/keeper` `POST`
+
+示例请求
+
+```bash
+curl http://localhost:10000/api/keeper -X POST -d '{"echo":"hello"}' -s | jq
+{
+  "data": {
+    "echo": "hello",
+    "time" "2025-04-07 17:27:11"
+  },
   "error_code": 0,
   "error_msg": "ok",
   "req_id": "660f89fa334fd4d"

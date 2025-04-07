@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"net"
 	"strings"
+	"time"
 )
 
 func process(conn net.Conn, keeper *key_manage.Keeper) {
@@ -42,6 +43,28 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 	var internalError dtos.InternalError
 	switch msgType {
+	case utils.TestKeeperReq:
+		var req dtos.TestKeeperReq
+		reqJson := msg
+		_ = json.Unmarshal(reqJson, &req)
+		echo := req.Echo
+
+		rsp := dtos.TestKeeperRsp{
+			Echo: echo,
+			Time: time.Now().Format("2006-01-02 15:04:05"),
+		}
+
+		// 写数据
+		rspJson, _ := json.Marshal(rsp)
+		log.Println("try to send data to client, type: ", utils.TestKeeperRsp, ", length: ", len(rspJson))
+		encoded, _ := utils.Encode(utils.TestKeeperRsp, rspJson)
+
+		_, err = conn.Write(encoded)
+		if err != nil {
+			log.Println("write error: ", err)
+		}
+
+		return
 	case utils.GenerateKeyReq:
 		var req dtos.GenerateKeyReq
 		reqJson := msg

@@ -1,7 +1,7 @@
 package router
 
 import (
-	api2 "enclave_in_web3/api"
+	"enclave_in_web3/api"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/viper"
 )
@@ -15,14 +15,14 @@ func Setup(router *gin.Engine) {
 		//echo "enclave"|md5 = 8ed8d7fe15437d09aeba8b757cc14cdc
 		//relativePath = "8ed8d7fe15437d09aeba8b757cc14cdc/api"
 	}
-	api := router.Group(relativePath)
+	router_ := router.Group(relativePath)
 
-	sign := api2.SignController{Router: api}
+	sign := api.SignController{Router: router_}
 	sign.Setup()
 
-	key := api2.KeyController{Router: api}
+	key := api.KeyController{Router: router_}
 	key.Setup()
 
-	version := api2.HealthController{Router: api}
-	version.Setup()
+	test := api.TestController{Router: router_}
+	test.Setup()
 }
