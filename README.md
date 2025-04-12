@@ -240,6 +240,10 @@ git clone https://github.com/dudebing99/enclave_in_web3.git
 
 cd enclave_in_web3
 
+echo "initialize env ..."
+bash init.sh
+
+echo "deploy services ..."
 bash deploy.sh
 ```
 
