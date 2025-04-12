@@ -10,23 +10,6 @@ import (
 	"time"
 )
 
-func Test() {
-	cid := viper.GetUint32("gateway.cid")
-	if cid == 0 {
-		return
-	}
-
-	port := viper.GetUint32("gateway.port")
-	if port == 0 {
-		return
-	}
-
-	conn, err := vsock.Dial(cid, port, nil)
-	utils.CheckError(err)
-
-	defer conn.Close()
-}
-
 func Process(msgType utils.MessageType, msg []byte) (utils.MessageType, []byte, error) {
 	cid := viper.GetUint32("gateway.cid")
 	if cid == 0 {

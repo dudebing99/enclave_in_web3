@@ -24,9 +24,6 @@ func main() {
 	frame.InitFramework()
 	defer frame.ReleaseFramework()
 
-	// 测试 vsock 是否可用
-	vsock.Test()
-
 	err := loadKeystore()
 	utils.CheckError(err)
 

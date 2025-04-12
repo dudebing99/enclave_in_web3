@@ -431,15 +431,6 @@ func main() {
 		utils.CheckError(err)
 	}(l)
 
-	// Accept a single connection.
-	c, err := l.Accept()
-	utils.CheckError(err)
-
-	defer func(c net.Conn) {
-		err := c.Close()
-		utils.CheckError(err)
-	}(c)
-
 	for {
 		conn, err := l.Accept()
 		utils.CheckError(err)
