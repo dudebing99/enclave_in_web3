@@ -4,28 +4,27 @@ import (
 	"enclave_in_web3/key_manage"
 	"encoding/base64"
 	"encoding/hex"
-	"fmt"
 	"testing"
 )
 
 func TestAES(t *testing.T) {
-	text := "hello from enclave"
+	text := "HELLO WORLD!"
 	key := []byte("#HvL%$o0oNNoOZnk#o2qbqCeQB1iXeIR")
 
-	t.Logf("明文: %s", text)
-	t.Logf("秘钥: %s", string(key))
+	t.Logf("Plain text: %s", text)
+	t.Logf("Key: %s", string(key))
 
 	encrypted, err := encryptAES([]byte(text), key)
 	if err != nil {
 		t.Fatalf("Error encrypting text: %v", err)
 	}
-	t.Logf("加密后: %s", base64.StdEncoding.EncodeToString(encrypted))
+	t.Logf("Cipher text(encrypted): %s", base64.StdEncoding.EncodeToString(encrypted))
 
 	origin, err := decryptAES(encrypted, key)
 	if err != nil {
 		t.Fatalf("Error decrypting text: %v", err)
 	}
-	t.Logf("解密后明文: %s", string(origin))
+	t.Logf("Plain text(decrypted): %s", string(origin))
 
 	// Optional: Add test assertions (if this is a real test case)
 	if string(origin) != text {
@@ -50,8 +49,6 @@ func encryptPrivateKey(privateKey string) (hexedEncrypted string, err error) {
 	}
 	hexedEncrypted = hex.EncodeToString(encrypted)
 
-	fmt.Println("encrypted: ", hexedEncrypted)
-
 	return
 }
 
@@ -69,7 +66,6 @@ func decryptPrivateKey(hexedEncrypted string) (decrypted string, err error) {
 	}
 
 	decrypted = string(decryptedBytes)
-	fmt.Println("decrypted: ", decrypted)
 
 	return
 }

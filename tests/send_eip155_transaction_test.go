@@ -5,7 +5,6 @@ package tests
 import (
 	"context"
 	"crypto/ecdsa"
-	"fmt"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -39,14 +38,14 @@ func TestTransferErc20(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Println("fromAddress: ", fromAddress, ", nonce: ", nonce)
+	t.Log("fromAddress: ", fromAddress, ", nonce: ", nonce)
 
 	value := big.NewInt(0) // in wei (0 eth)
 	gasPrice, err := client.SuggestGasPrice(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Println("gasPrice: ", gasPrice)
+	t.Log("gasPrice: ", gasPrice)
 
 	toAddress := common.HexToAddress("0xCb75C706a45fefF971359F53dF7DD6dF47a41013")
 	tokenAddress := common.HexToAddress("0xCdA67E179f6c6773f2529e2130bDbf472b3F16Ad") // GM
@@ -55,16 +54,16 @@ func TestTransferErc20(t *testing.T) {
 	hash := sha3.NewLegacyKeccak256()
 	hash.Write(transferFnSignature)
 	methodID := hash.Sum(nil)[:4]
-	fmt.Println(hexutil.Encode(methodID)) // 0xa9059cbb
+	t.Log(hexutil.Encode(methodID)) // 0xa9059cbb
 
 	paddedAddress := common.LeftPadBytes(toAddress.Bytes(), 32)
-	fmt.Println(hexutil.Encode(paddedAddress))
+	t.Log(hexutil.Encode(paddedAddress))
 
 	amount := new(big.Int)
 	amount.SetString("2", 10)
 
 	paddedAmount := common.LeftPadBytes(amount.Bytes(), 32)
-	fmt.Println(hexutil.Encode(paddedAmount))
+	t.Log(hexutil.Encode(paddedAmount))
 
 	var data []byte
 	data = append(data, methodID...)
@@ -78,7 +77,7 @@ func TestTransferErc20(t *testing.T) {
 	//if err != nil {
 	//	log.Fatal("", err)
 	//}
-	//fmt.Println("gasLimit: ", gasLimit)
+	//t.Log("gasLimit: ", gasLimit)
 
 	tx := types.NewTransaction(nonce, tokenAddress, value, 66666, gasPrice, data)
 
@@ -86,7 +85,7 @@ func TestTransferErc20(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fmt.Println("chainId: ", chainID)
+	t.Log("chain id: ", chainID)
 
 	signedTx, err := types.SignTx(tx, types.NewEIP155Signer(chainID), privateKey)
 	if err != nil {
@@ -98,5 +97,5 @@ func TestTransferErc20(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fmt.Println("transaction hash: ", signedTx.Hash().Hex())
+	t.Log("transaction hash: ", signedTx.Hash().Hex())
 }

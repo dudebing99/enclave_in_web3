@@ -5,7 +5,6 @@ package tests
 import (
 	"context"
 	"crypto/ecdsa"
-	"fmt"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -38,7 +37,7 @@ func TestTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	value := big.NewInt(200000000000000000) // in wei (0.2 DEMON)
+	value := big.NewInt(200000000000000000) // in wei (0.2 ETH)
 	gasLimit := uint64(30000)               // in units
 	tip := big.NewInt(2000000000)           // maxPriorityFeePerGas = 2 Gwei
 	feeCap := big.NewInt(20000000000)       // maxFeePerGas = 20 Gwei
@@ -76,5 +75,5 @@ func TestTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fmt.Println("transaction hash: ", signedTx.Hash().Hex())
+	t.Log("transaction hash: ", signedTx.Hash().Hex())
 }

@@ -2,7 +2,6 @@ package key_manage
 
 import (
 	"encoding/hex"
-	"github.com/ethereum/go-ethereum/accounts"
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
@@ -11,23 +10,13 @@ import (
 // 2. 与 Java 不兼容, 解决方案:		https://ethereum.stackexchange.com/questions/45580/validating-go-ethereum-key-signature-with-ecrecover
 // 3. 常用签名验证方案:				https://github.com/storyicon/sigverify
 
-func Sign(keyBytes string, message []byte, needToHash bool) (string, error) {
+// Sign 签名
+func Sign(keyBytes string, hash []byte) (string, error) {
 	privateKey, err := crypto.HexToECDSA(keyBytes)
-	var messageHash []byte
-	if needToHash {
-		messageHash = accounts.TextHash(message)
-	} else {
-		messageHash = message
-	}
 
-	signature, err := crypto.Sign(messageHash, privateKey)
+	signature, err := crypto.Sign(hash, privateKey)
 	if err != nil {
 		return "", err
-	}
-
-	// 始终为真
-	if len(signature) > 64 && (uint8(signature[64]) == 0 || uint8(signature[64]) == 1) {
-		signature[64] = signature[64] + 27
 	}
 
 	return hex.EncodeToString(signature), nil

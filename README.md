@@ -112,15 +112,15 @@ curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c7
 }
 ```
 
-- 签名消息接口 `/api/sign/message` `POST`
+- 签名消息接口 `/api/sign` `POST`
 
 示例请求
 
 ```bash
-curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
+curl http://localhost:10000/api/sign -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
 {
   "data": {
-    "signature": "168d885cf992d7cc1b7831a65ae184b23f21548897477cf9b452243baa21bbf1216734d953a549c7b5014e33cfd6d84d4c0df1cae80c0725a12e884ac442a52e1c"
+    "signature": "28452ff9a942394973473de7b8a9f31e819dcf60d7bf592359a450966db8ad697e37b0f8889e8936fc895b12c3b58cfc27a879bbd3836363d9fa6813125a4e9500"
   },
   "error_code": 0,
   "error_msg": "ok",
@@ -131,65 +131,12 @@ curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "f47ac10b-58
 > 如果请求的签名私钥不存在，错误如下
 
 ```bash
-curl http://localhost:10000/api/sign/message -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "message": "a90abb62e8c7614e8f8af810083db2b4d1ddb47c2839457ea539fd232feaeed3"}' -s | jq
+curl http://localhost:10000/api/sign -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
 {
   "data": null,
   "error_code": 2,
   "error_msg": "fetch key error: not found",
   "req_id": "97668ad762a6675"
-}
-```
-
-- 签名交易接口 `/api/sign/transaction` `POST`
-
-> 交易包括切不限于主币转账、代币转账、其他合约交易
-
-示例请求
-
-1. 生成未签名的原始交易
-
-略
-
-2.离线签名
-
-> BSC 主网：chain_id=65；测试网：chain_id=97
-
-```bash
-curl http://localhost:10000/api/sign/transaction -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "chain_id": 97, "raw_tx": "a202e0610101010194cb75c706a45feff971359f53df7dd6df47a410130180c0808080"}' -s | jq
-{
-  "data": {
-    "signed_raw_tx": "b86302f860610101010194cb75c706a45feff971359f53df7dd6df47a410130180c080a05b6b436912df4cb188eab71acd303d2d3500907e106c7b8339d7c23deb9dcbe6a01e7f1a270eb72a8a683f8028e1176b3f58445c24e71522bf5e22adb65119b5aa"
-  },
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "1e3c69ca9432fdb"
-}
-```
-
-3.广播交易
-
-> 此处以直接调用 RPC 广播为例
-
-```bash
-curl --location 'https://endpoints.omniatech.io/v1/bsc/testnet/public' \
---header 'Content-Type: application/json' \
---data '{
-    "jsonrpc": "2.0",
-    "method": "eth_sendRawTransaction",
-    "params": [
-        "0xb86302f860610101010194cb75c706a45feff971359f53df7dd6df47a410130180c080a05b6b436912df4cb188eab71acd303d2d3500907e106c7b8339d7c23deb9dcbe6a01e7f1a270eb72a8a683f8028e1176b3f58445c24e71522bf5e22adb65119b5aa"
-    ],
-    "id": 1
-}'
-```
-
-对应，响应如下
-
-```bash
-{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "result": "0x015a09d95d1b06f56b8c157b0b3101b498f2fc9c4f8815b5d1b99716a4707ec8"
 }
 ```
 

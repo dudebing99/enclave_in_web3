@@ -14,7 +14,6 @@ import (
 	"golang.org/x/sys/unix"
 	"io"
 	"log"
-	"math/big"
 	"net"
 	"strings"
 	"time"
@@ -244,15 +243,14 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		return
 
-	case utils.SignMessageReq:
-		var req dtos.SignMessageReq
+	case utils.SignReq:
+		var req dtos.SignReq
 		reqJson := msg
 		_ = json.Unmarshal(reqJson, &req)
 		keyId := req.KeyId
 		hdWalletIndex := req.HdWalletIndex
 		encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
-		message := req.Message
-		needToHash := req.NeedToHash
+		hash := req.Hash
 
 		privateKey := ""
 		/*
@@ -293,28 +291,28 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 		}
 
 		// 去掉前缀 0x
-		message = strings.TrimPrefix(message, "0x")
-		decodedMessage, err := hex.DecodeString(message)
+		hash = strings.TrimPrefix(hash, "0x")
+		decodedHash, err := hex.DecodeString(hash)
 		if err != nil {
 			log.Println("decode message error: ", err)
 			// 异常处理
 			internalError.ErrorMsg = fmt.Sprint("decode message error: ", err)
 			goto InternalError
 		}
-		signature, err := key_manage.Sign(privateKey, decodedMessage, needToHash)
+		signature, err := key_manage.Sign(privateKey, decodedHash)
 		if err != nil {
 			log.Println("sign message error: ", err)
 			// 异常处理
 			internalError.ErrorMsg = fmt.Sprint("sign message error: ", err)
 			goto InternalError
 		}
-		rsp := dtos.SignMessageRsp{
+		rsp := dtos.SignRsp{
 			Signature: signature,
 		}
 		// 写数据
 		rspJson, _ := json.Marshal(rsp)
-		log.Println("try to send data to client, type: ", utils.SignMessageRsp, ", length: ", len(rspJson))
-		encoded, _ := utils.Encode(utils.SignMessageRsp, rspJson)
+		log.Println("try to send data to client, type: ", utils.SignRsp, ", length: ", len(rspJson))
+		encoded, _ := utils.Encode(utils.SignRsp, rspJson)
 
 		_, err = conn.Write(encoded)
 		if err != nil {
@@ -380,72 +378,6 @@ func process(conn net.Conn, keeper *key_manage.Keeper) {
 
 		return
 
-	case utils.SignTransactionReq:
-		var req dtos.SignTransactionReq
-		reqJson := msg
-		_ = json.Unmarshal(reqJson, &req)
-		keyId := req.KeyId
-		hdWalletIndex := req.HdWalletIndex
-		encodedEncryptedPrivateKey := req.PrivateKey
-		chainId := req.ChainId
-		rlpRawTx := req.RawTx
-
-		privateKey := ""
-		if len(encodedEncryptedPrivateKey) != 0 {
-			// 需要先解密
-			privateKey, err = keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
-			if err != nil {
-				log.Println("decrypt private key error: ", err)
-				// 异常处理
-				internalError.ErrorMsg = fmt.Sprint("decrypt private key error: ", err)
-				goto InternalError
-			}
-		} else {
-			if len(keyId) != 0 {
-				privateKey, err = keeper.Get(keyId)
-				if err != nil {
-					log.Println("get key error: ", err)
-					// 异常处理
-					internalError.ErrorMsg = err.Error()
-					goto InternalError
-				}
-			} else {
-				enclaveManagedKey, err := keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
-				if err != nil {
-					log.Println("generate address error: ", err)
-					// 异常处理
-					internalError.ErrorMsg = fmt.Sprint("generate address: ", err)
-					goto InternalError
-				}
-
-				privateKey = enclaveManagedKey.PrivateKey
-			}
-		}
-
-		// 去掉前缀 0x
-		rlpRawTx = strings.TrimPrefix(rlpRawTx, "0x")
-		signedRawTx, err := key_manage.SignTransaction(rlpRawTx, big.NewInt(int64(chainId)), privateKey)
-		if err != nil {
-			log.Println("sign tx error: ", err)
-			// 异常处理
-			internalError.ErrorMsg = fmt.Sprint("sign tx error: ", err)
-			goto InternalError
-		}
-		rsp := dtos.SignTransactionRsp{
-			SignedRawTx: signedRawTx,
-		}
-		// 写数据
-		rspJson, _ := json.Marshal(rsp)
-		log.Println("try to send data to client, type: ", utils.SignTransactionRsp, ", length: ", len(rspJson))
-		encoded, _ := utils.Encode(utils.SignTransactionRsp, rspJson)
-
-		_, err = conn.Write(encoded)
-		if err != nil {
-			log.Println("write error: ", err)
-		}
-
-		return
-
 	default:
 		log.Println("unknown message type!")
 		internalError.ErrorMsg = fmt.Sprint("unknown message type")
@@ -476,8 +408,8 @@ func main() {
 	err := keeper.AddKey(
 		key_manage.EnclaveManagedKey{
 			KeyId:      "f47ac10b-58cc-0372-8567-0e02b2c3d479",
-			Address:    "0xCb75C706a45fefF971359F53dF7DD6dF47a41013",
-			PrivateKey: "aead75071f4a9437df36d08acdcbb78b8dca55d02f0631f33f72274e9ee45a98",
+			Address:    "0xE7c441409A79E8Eec7489de81697b3fE44281182",
+			PrivateKey: "dfd5b91a521e985eef6d2b46cd0b170f72b0315c741b1e7389e1e4493c9e4f6f",
 		}, false)
 	utils.CheckError(err)
 

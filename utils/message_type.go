@@ -8,12 +8,10 @@ const (
 	TestKeeperRsp
 	GenerateKeyReq
 	GenerateKeyRsp
-	SignMessageReq
-	SignMessageRsp
+	SignReq
+	SignRsp
 	AddKeyReq
 	AddKeyRsp
-	SignTransactionReq
-	SignTransactionRsp
 	SetEncryptionSeedReq
 	SetEncryptionSeedRsp
 	GenerateAddressReq
