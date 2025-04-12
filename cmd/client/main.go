@@ -1,15 +1,10 @@
 package main
 
 import (
-	"enclave_in_web3/data"
-	"enclave_in_web3/dtos"
 	"enclave_in_web3/frame"
 	"enclave_in_web3/middleware"
 	"enclave_in_web3/router"
 	"enclave_in_web3/utils"
-	"enclave_in_web3/vsock"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/golang/glog"
@@ -69,44 +64,44 @@ func main() {
 }
 
 func loadKeystore() (err error) {
-	enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
-	if !enablePersistence {
-		return
-	}
-
-	// 从持久化存储加载数据
-	target := "keystore"
-	db := data.MustGetLevelDB(target)
-	iter := db.NewIterator(nil, nil)
-	count := uint32(0)
-	debug := viper.GetBool("gateway.debug")
-	for iter.Next() {
-		k := iter.Key()
-		v := iter.Value()
-		count += 1
-
-		if debug {
-			glog.Infof("loading data, No.%d : %s -> %s\n", count, string(k), string(v))
-		}
-
-		reqJson := v
-		msgType, rspJson, err := vsock.Process(utils.AddAddressReq, reqJson)
-		if err != nil || msgType != utils.AddAddressRsp {
-			// Enclave Keeper 内部错误特化处理
-			if msgType == utils.InternalErrorType {
-				var rsp dtos.InternalError
-				_ = json.Unmarshal(rspJson, &rsp)
-
-				return errors.New(fmt.Sprintf("key id: %s, %s", string(k), rsp.ErrorMsg))
-			}
-
-			return errors.New(fmt.Sprintf("key id: %s, internal error", string(k)))
-		}
-
-		// 无需要处理响应
-		//var rsp dtos.AddAddressRsp
-		//_ = json.Unmarshal(rspJson, &rsp)
-	}
-
+	//enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
+	//if !enablePersistence {
+	//	return
+	//}
+	//
+	//// 从持久化存储加载数据
+	//target := "keystore"
+	//db := data.MustGetLevelDB(target)
+	//iter := db.NewIterator(nil, nil)
+	//count := uint32(0)
+	//debug := viper.GetBool("gateway.debug")
+	//for iter.Next() {
+	//	k := iter.Key()
+	//	v := iter.Value()
+	//	count += 1
+	//
+	//	if debug {
+	//		glog.Infof("loading data, No.%d : %s -> %s\n", count, string(k), string(v))
+	//	}
+	//
+	//	reqJson := v
+	//	msgType, rspJson, err := vsock.Process(utils.AddAddressReq, reqJson)
+	//	if err != nil || msgType != utils.AddAddressRsp {
+	//		// Enclave Keeper 内部错误特化处理
+	//		if msgType == utils.InternalErrorType {
+	//			var rsp dtos.InternalError
+	//			_ = json.Unmarshal(rspJson, &rsp)
+	//
+	//			return errors.New(fmt.Sprintf("key id: %s, %s", string(k), rsp.ErrorMsg))
+	//		}
+	//
+	//		return errors.New(fmt.Sprintf("key id: %s, internal error", string(k)))
+	//	}
+	//
+	//	// 无需要处理响应
+	//	//var rsp dtos.AddAddressRsp
+	//	//_ = json.Unmarshal(rspJson, &rsp)
+	//}
+	//
 	return
 }
