@@ -7,12 +7,12 @@ import (
 	"enclave_in_web3/dtos"
 	pb "enclave_in_web3/proto"
 	"enclave_in_web3/utils"
-	"encoding/json"
 	"github.com/gin-gonic/gin"
 	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/proto"
 	"net"
 	"net/http"
 	"time"
@@ -306,7 +306,6 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		return
 	}
 
-	showPrivateKey := req.ShowPrivateKey
 	number := req.Number
 	if number == 0 {
 		number = 1
@@ -372,14 +371,14 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		rsp = append(rsp, &dtos.Address{
 			KeyId:         address.KeyId,
 			Address:       address.Address,
-			PrivateKey:    address.PrivateKey,
+			PrivateKey:    "", //默认不返回加密之后的私钥给应用层
 			HdWalletIndex: address.HdWalletIndex,
 		})
 	}
 
-	for index, address := range rsp {
+	for _, address := range response.Addresses {
 		k := []byte(address.KeyId)
-		v, _ := json.Marshal(address)
+		v, _ := proto.Marshal(address)
 
 		enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
 		if enablePersistence {
@@ -392,11 +391,6 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 					"data":       nil})
 				return
 			}
-		}
-
-		// 默认不返回加密之后的私钥给应用层
-		if !showPrivateKey {
-			rsp[index].PrivateKey = ""
 		}
 	}
 
