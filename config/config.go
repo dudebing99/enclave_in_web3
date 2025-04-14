@@ -19,3 +19,21 @@ func InitConfig() {
 	err := viper.ReadInConfig()
 	utils.CheckError(err)
 }
+
+type VsockConfig struct {
+	Cid  uint32
+	Port uint32
+}
+
+var vsockConfig *VsockConfig
+
+func GetVsockConfig() *VsockConfig {
+	if vsockConfig == nil {
+		vsockConfig = &VsockConfig{
+			Cid:  viper.GetUint32("gateway.cid"),
+			Port: viper.GetUint32("gateway.port"),
+		}
+	}
+
+	return vsockConfig
+}

@@ -1,14 +1,21 @@
 package api
 
 import (
+	"context"
+	"enclave_in_web3/config"
 	"enclave_in_web3/dao"
 	"enclave_in_web3/dtos"
+	pb "enclave_in_web3/proto"
 	"enclave_in_web3/utils"
-	"enclave_in_web3/vsock"
-	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/proto"
+	"net"
 	"net/http"
+	"time"
 )
 
 // KeyController 私钥管理
@@ -36,7 +43,7 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
@@ -46,7 +53,7 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	if len(keyId) != 0 && !utils.IsValidKeyId(keyId) {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
@@ -59,42 +66,74 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 		if showPrivateKey {
 			c.JSON(http.StatusOK, gin.H{
 				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.InvalidParameter,
+				"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 				"error_msg":  "invalid params: show_private_key should be FALSE in production env",
 				"data":       nil})
 			return
 		}
 	}
-	reqJson, _ := json.Marshal(req)
-	msgType, rspJson, err := vsock.Process(utils.GenerateKeyReq, reqJson)
-	if err != nil || msgType != utils.GenerateKeyRsp {
-		// Enclave Keeper 内部错误特化处理
-		if msgType == utils.InternalErrorType {
-			var rsp dtos.InternalError
-			_ = json.Unmarshal(rspJson, &rsp)
 
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.UpstreamError,
-				"error_msg":  rsp.ErrorMsg,
-				"data":       nil})
-			return
-		}
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
 
+	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InternalError,
-			"error_msg":  "internal error",
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
 			"data":       nil})
 		return
 	}
 
-	var rsp dtos.GenerateKeyRsp
-	_ = json.Unmarshal(rspJson, &rsp)
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
+
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+
+	response, err := client.GenerateKey(ctx, &pb.GenerateKeyReq{
+		ShowPrivateKey: req.ShowPrivateKey,
+		KeyId:          req.KeyId,
+	})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	rsp := &dtos.GenerateKeyRsp{
+		KeyId:      response.KeyId,
+		Address:    response.Address,
+		PrivateKey: response.PrivateKey,
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"req_id":     utils.ParseRequestId(c),
-		"error_code": utils.Success,
-		"error_msg":  "ok",
+		"error_code": response.Error.Code,
+		"error_msg":  response.Error.Msg,
 		"data":       rsp})
 	return
 }
@@ -104,7 +143,7 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
@@ -119,42 +158,69 @@ func (controller *KeyController) addKey(c *gin.Context) {
 		!utils.IsValidPrivateKey(privateKey) {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
 	}
 
-	reqJson, _ := json.Marshal(req)
-	msgType, rspJson, err := vsock.Process(utils.AddKeyReq, reqJson)
-	if err != nil || msgType != utils.AddKeyRsp {
-		// Enclave Keeper 内部错误特化处理
-		if msgType == utils.InternalErrorType {
-			var rsp dtos.InternalError
-			_ = json.Unmarshal(rspJson, &rsp)
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
 
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.UpstreamError,
-				"error_msg":  rsp.ErrorMsg,
-				"data":       nil})
-			return
-		}
-
+	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InternalError,
-			"error_msg":  "internal error",
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
 			"data":       nil})
 		return
 	}
 
-	var rsp dtos.AddKeyRsp
-	_ = json.Unmarshal(rspJson, &rsp)
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
+
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+
+	response, err := client.AddKey(ctx, &pb.AddKeyReq{
+		KeyId:      req.KeyId,
+		Address:    req.Address,
+		PrivateKey: req.PrivateKey,
+	})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	rsp := &dtos.AddKeyRsp{}
 	c.JSON(http.StatusOK, gin.H{
 		"req_id":     utils.ParseRequestId(c),
-		"error_code": utils.Success,
-		"error_msg":  "ok",
+		"error_code": response.Error.Code,
+		"error_msg":  response.Error.Msg,
 		"data":       rsp})
 	return
 }
@@ -164,42 +230,67 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
 	}
 
-	reqJson, _ := json.Marshal(req)
-	msgType, rspJson, err := vsock.Process(utils.SetEncryptionSeedReq, reqJson)
-	if err != nil || msgType != utils.SetEncryptionSeedRsp {
-		// Enclave Keeper 内部错误特化处理
-		if msgType == utils.InternalErrorType {
-			var rsp dtos.InternalError
-			_ = json.Unmarshal(rspJson, &rsp)
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
 
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.UpstreamError,
-				"error_msg":  rsp.ErrorMsg,
-				"data":       nil})
-			return
-		}
-
+	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InternalError,
-			"error_msg":  "internal error",
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
 			"data":       nil})
 		return
 	}
 
-	var rsp dtos.SetEncryptionSeedRsp
-	_ = json.Unmarshal(rspJson, &rsp)
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
+
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+
+	response, err := client.SetEncryptionSeed(ctx, &pb.SetEncryptionSeedReq{
+		EncryptionSeed: req.EncryptionSeed,
+	})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	rsp := &dtos.SetEncryptionSeedRsp{}
 	c.JSON(http.StatusOK, gin.H{
 		"req_id":     utils.ParseRequestId(c),
-		"error_code": utils.Success,
-		"error_msg":  "ok",
+		"error_code": response.Error.Code,
+		"error_msg":  response.Error.Msg,
 		"data":       rsp})
 	return
 }
@@ -209,13 +300,12 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
 	}
 
-	showPrivateKey := req.ShowPrivateKey
 	number := req.Number
 	if number == 0 {
 		number = 1
@@ -223,37 +313,72 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		number = utils.MaxNumberInNewAddress
 	}
 
-	reqJson, _ := json.Marshal(req)
-	msgType, rspJson, err := vsock.Process(utils.GenerateAddressReq, reqJson)
-	if err != nil || msgType != utils.GenerateAddressRsp {
-		// Enclave Keeper 内部错误特化处理
-		if msgType == utils.InternalErrorType {
-			var rsp dtos.InternalError
-			_ = json.Unmarshal(rspJson, &rsp)
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
 
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.UpstreamError,
-				"error_msg":  rsp.ErrorMsg,
-				"data":       nil})
-			return
-		}
-
+	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InternalError,
-			"error_msg":  "internal error",
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
 			"data":       nil})
 		return
 	}
 
-	// 创建地址成功，保存到本地数据库
-	var rsp dtos.GenerateAddressRsp
-	_ = json.Unmarshal(rspJson, &rsp)
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
 
-	for index, address := range rsp {
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+
+	response, err := client.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		ShowPrivateKey: req.ShowPrivateKey,
+		Number:         req.Number,
+		IsEphemeral:    req.IsEphemeral,
+		IsHdWallet:     req.IsHdWallet,
+	})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	rsp := make([]*dtos.Address, 0)
+	for _, address := range response.Addresses {
+		rsp = append(rsp, &dtos.Address{
+			KeyId:         address.KeyId,
+			Address:       address.Address,
+			PrivateKey:    "", //默认不返回加密之后的私钥给应用层
+			HdWalletIndex: address.HdWalletIndex,
+		})
+	}
+
+	for _, address := range response.Addresses {
 		k := []byte(address.KeyId)
-		v := rspJson
+		v, _ := proto.Marshal(address)
 
 		enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
 		if enablePersistence {
@@ -261,23 +386,18 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 			if err != nil {
 				c.JSON(http.StatusOK, gin.H{
 					"req_id":     utils.ParseRequestId(c),
-					"error_code": utils.InternalError,
-					"error_msg":  "internal error: persist in leveldb",
+					"error_code": pb.ErrorCode_ERROR_CODE_DB_ERROR,
+					"error_msg":  "persist in leveldb error",
 					"data":       nil})
 				return
 			}
-		}
-
-		// 默认不返回加密之后的私钥给应用层
-		if !showPrivateKey {
-			rsp[index].PrivateKey = ""
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"req_id":     utils.ParseRequestId(c),
-		"error_code": utils.Success,
-		"error_msg":  "ok",
+		"error_code": response.Error.Code,
+		"error_msg":  response.Error.Msg,
 		"data":       rsp})
 	return
 }

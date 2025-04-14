@@ -1,19 +1,25 @@
 package main
 
 import (
+	"context"
+	"enclave_in_web3/config"
 	"enclave_in_web3/data"
-	"enclave_in_web3/dtos"
 	"enclave_in_web3/frame"
 	"enclave_in_web3/middleware"
+	pb "enclave_in_web3/proto"
 	"enclave_in_web3/router"
 	"enclave_in_web3/utils"
-	"enclave_in_web3/vsock"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/golang/glog"
+	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/proto"
+	"net"
+	"time"
 )
 
 func main() {
@@ -68,11 +74,39 @@ func main() {
 	utils.CheckError(err)
 }
 
-func loadKeystore() (err error) {
+func loadKeystore() error {
 	enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
 	if !enablePersistence {
-		return
+		return nil
 	}
+
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
+
+	if err != nil {
+		return err
+	}
+
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
+
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		return err
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
 
 	// 从持久化存储加载数据
 	target := "keystore"
@@ -89,24 +123,24 @@ func loadKeystore() (err error) {
 			glog.Infof("loading data, No.%d : %s -> %s\n", count, string(k), string(v))
 		}
 
-		reqJson := v
-		msgType, rspJson, err := vsock.Process(utils.AddAddressReq, reqJson)
-		if err != nil || msgType != utils.AddAddressRsp {
-			// Enclave Keeper 内部错误特化处理
-			if msgType == utils.InternalErrorType {
-				var rsp dtos.InternalError
-				_ = json.Unmarshal(rspJson, &rsp)
+		address := &pb.Address{}
+		proto.Unmarshal(v, address)
 
-				return errors.New(fmt.Sprintf("key id: %s, %s", string(k), rsp.ErrorMsg))
-			}
+		response, err := client.AddKey(ctx, &pb.AddKeyReq{
+			KeyId:      address.KeyId,
+			Address:    address.Address,
+			PrivateKey: address.PrivateKey,
+		})
+		if err != nil {
+			return err
+		}
 
-			return errors.New(fmt.Sprintf("key id: %s, internal error", string(k)))
+		if response.Error.Code != pb.ErrorCode_ERROR_CODE_OK {
+			return errors.New(response.Error.Msg)
 		}
 
 		// 无需要处理响应
-		//var rsp dtos.AddAddressRsp
-		//_ = json.Unmarshal(rspJson, &rsp)
 	}
 
-	return
+	return nil
 }

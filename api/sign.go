@@ -1,12 +1,18 @@
 package api
 
 import (
+	"context"
+	"enclave_in_web3/config"
 	"enclave_in_web3/dtos"
+	pb "enclave_in_web3/proto"
 	"enclave_in_web3/utils"
-	"enclave_in_web3/vsock"
-	"encoding/json"
 	"github.com/gin-gonic/gin"
+	"github.com/mdlayher/vsock"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"net"
 	"net/http"
+	"time"
 )
 
 // SignController 离线签名
@@ -32,42 +38,72 @@ func (controller *SignController) sign(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InvalidParameter,
+			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
 			"error_msg":  "invalid params",
 			"data":       nil})
 		return
 	}
 
-	reqJson, _ := json.Marshal(req)
-	msgType, rspJson, err := vsock.Process(utils.SignReq, reqJson)
-	if err != nil || msgType != utils.SignRsp {
-		// Enclave Keeper 内部错误特化处理
-		if msgType == utils.InternalErrorType {
-			var rsp dtos.InternalError
-			json.Unmarshal(rspJson, &rsp)
+	vsockConfig := config.GetVsockConfig()
+	cid, port := vsockConfig.Cid, vsockConfig.Port
+	conn, err := vsock.Dial(cid, port, nil)
+	defer conn.Close()
 
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": utils.UpstreamError,
-				"error_msg":  rsp.ErrorMsg,
-				"data":       nil})
-			return
-		}
-
+	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"req_id":     utils.ParseRequestId(c),
-			"error_code": utils.InternalError,
-			"error_msg":  "internal error",
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
 			"data":       nil})
 		return
 	}
 
-	var rsp dtos.SignRsp
-	json.Unmarshal(rspJson, &rsp)
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return conn, nil
+	}
+
+	cc, err := grpc.NewClient(
+		"vsock",
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	defer cc.Close()
+
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	client := pb.NewEnclaveServiceClient(cc)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+
+	response, err := client.Sign(ctx, &pb.SignReq{
+		KeyId:         req.KeyId,
+		HdWalletIndex: req.HdWalletIndex,
+		PrivateKey:    req.PrivateKey,
+		Hash:          req.Hash,
+	})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"req_id":     utils.ParseRequestId(c),
+			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			"error_msg":  err.Error(),
+			"data":       nil})
+		return
+	}
+
+	rsp := &dtos.SignRsp{
+		Signature: response.Signature,
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"req_id":     utils.ParseRequestId(c),
-		"error_code": utils.Success,
-		"error_msg":  "ok",
+		"error_code": response.Error.Code,
+		"error_msg":  response.Error.Msg,
 		"data":       rsp})
 	return
 }
