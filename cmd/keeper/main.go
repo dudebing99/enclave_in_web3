@@ -4,6 +4,7 @@ import (
 	"enclave_in_web3/config"
 	"enclave_in_web3/key_manage"
 	pb "enclave_in_web3/proto"
+	"enclave_in_web3/server"
 	"enclave_in_web3/utils"
 	"fmt"
 	"github.com/mdlayher/vsock"
@@ -12,11 +13,6 @@ import (
 	"google.golang.org/grpc"
 	"log"
 )
-
-type enclaveServer struct {
-	pb.UnimplementedEnclaveServiceServer
-	keeper *key_manage.Keeper
-}
 
 func main() {
 	fmt.Println("Starting enclave keeper ...")
@@ -51,8 +47,8 @@ func main() {
 	log.Printf("gRPC server listening on vsock port %d", port)
 
 	s := grpc.NewServer()
-	pb.RegisterEnclaveServiceServer(s, &enclaveServer{
-		keeper: keeper,
+	pb.RegisterEnclaveServiceServer(s, &server.EnclaveServer{
+		Keeper: keeper,
 	})
 	if err := s.Serve(l); err != nil {
 		log.Fatalf("gRPC serve error: %v", err)

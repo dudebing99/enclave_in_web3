@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"context"
@@ -11,7 +11,12 @@ import (
 	"time"
 )
 
-func (s *enclaveServer) Test(ctx context.Context, req *pb.TestKeeperReq) (*pb.TestKeeperRsp, error) {
+type EnclaveServer struct {
+	pb.UnimplementedEnclaveServiceServer
+	Keeper *key_manage.Keeper
+}
+
+func (s *EnclaveServer) Test(ctx context.Context, req *pb.TestKeeperReq) (*pb.TestKeeperRsp, error) {
 	echo := req.Echo
 
 	return &pb.TestKeeperRsp{
@@ -24,10 +29,10 @@ func (s *enclaveServer) Test(ctx context.Context, req *pb.TestKeeperReq) (*pb.Te
 	}, nil
 }
 
-func (s *enclaveServer) SetEncryptionSeed(ctx context.Context, req *pb.SetEncryptionSeedReq) (*pb.SetEncryptionSeedRsp, error) {
+func (s *EnclaveServer) SetEncryptionSeed(ctx context.Context, req *pb.SetEncryptionSeedReq) (*pb.SetEncryptionSeedRsp, error) {
 	seed := req.EncryptionSeed
 
-	err := s.keeper.SetEncryptionSeed(seed)
+	err := s.Keeper.SetEncryptionSeed(seed)
 	if err != nil {
 		log.Println("set encryption seed error: ", err)
 
@@ -47,11 +52,11 @@ func (s *enclaveServer) SetEncryptionSeed(ctx context.Context, req *pb.SetEncryp
 	}, nil
 }
 
-func (s *enclaveServer) GenerateKey(ctx context.Context, req *pb.GenerateKeyReq) (*pb.GenerateKeyRsp, error) {
+func (s *EnclaveServer) GenerateKey(ctx context.Context, req *pb.GenerateKeyReq) (*pb.GenerateKeyRsp, error) {
 	showPrivateKey := req.ShowPrivateKey
 	keyId := req.KeyId
 
-	enclaveManagedKey, err := s.keeper.GenerateKey()
+	enclaveManagedKey, err := s.Keeper.GenerateKey()
 	if err != nil {
 		log.Println("generate key error: ", err)
 
@@ -68,7 +73,7 @@ func (s *enclaveServer) GenerateKey(ctx context.Context, req *pb.GenerateKeyReq)
 	}
 
 	// 添加私钥
-	err = s.keeper.AddKey(enclaveManagedKey, false)
+	err = s.Keeper.AddKey(enclaveManagedKey, false)
 	if err != nil {
 		log.Println("add key error: ", err)
 
@@ -96,7 +101,7 @@ func (s *enclaveServer) GenerateKey(ctx context.Context, req *pb.GenerateKeyReq)
 	}, nil
 }
 
-func (s *enclaveServer) AddKey(ctx context.Context, req *pb.AddKeyReq) (*pb.AddKeyRsp, error) {
+func (s *EnclaveServer) AddKey(ctx context.Context, req *pb.AddKeyReq) (*pb.AddKeyRsp, error) {
 	keyId := req.KeyId
 	address := req.Address
 	privateKey := req.PrivateKey
@@ -119,7 +124,7 @@ func (s *enclaveServer) AddKey(ctx context.Context, req *pb.AddKeyReq) (*pb.AddK
 		Address:    address,
 		PrivateKey: privateKey,
 	}
-	err = s.keeper.AddKey(enclaveManagedKey, false)
+	err = s.Keeper.AddKey(enclaveManagedKey, false)
 	if err != nil {
 		log.Println("add key error: ", err)
 
@@ -139,14 +144,14 @@ func (s *enclaveServer) AddKey(ctx context.Context, req *pb.AddKeyReq) (*pb.AddK
 	}, nil
 }
 
-func (s *enclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
+func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
 	number := req.Number
 	isEphemeral := req.IsEphemeral
 	isHdWallet := req.IsHdWallet
 	addresses := make([]*pb.Address, 0)
 
 	for i := 0; i < int(number); i++ {
-		enclaveManagedKey, err := s.keeper.GenerateAddress(isHdWallet)
+		enclaveManagedKey, err := s.Keeper.GenerateAddress(isHdWallet)
 		if err != nil {
 			log.Println("generate address error: ", err)
 
@@ -160,7 +165,7 @@ func (s *enclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 
 		// 非瞬时情形下，在 Keeper 中添加私钥
 		if !isEphemeral {
-			err := s.keeper.AddKey(enclaveManagedKey, false)
+			err := s.Keeper.AddKey(enclaveManagedKey, false)
 			if err != nil {
 				log.Println("add key error: ", err)
 
@@ -173,7 +178,7 @@ func (s *enclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 			}
 		}
 
-		encryptedKey, err := s.keeper.EncryptPrivateKey(enclaveManagedKey.PrivateKey)
+		encryptedKey, err := s.Keeper.EncryptPrivateKey(enclaveManagedKey.PrivateKey)
 		if err != nil {
 			log.Println("encrypt key error: ", err)
 
@@ -202,14 +207,14 @@ func (s *enclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 	}, nil
 }
 
-func (s *enclaveServer) AddAddress(ctx context.Context, req *pb.AddAddressReq) (*pb.AddAddressRsp, error) {
+func (s *EnclaveServer) AddAddress(ctx context.Context, req *pb.AddAddressReq) (*pb.AddAddressRsp, error) {
 	keyId := req.KeyId
 	address := req.Address
 	encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
 	hdWalletIndex := req.HdWalletIndex
 
 	// 需要先解密
-	privateKey, err := s.keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
+	privateKey, err := s.Keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
 	if err != nil {
 		log.Println("decrypt private key error: ", err)
 
@@ -240,7 +245,7 @@ func (s *enclaveServer) AddAddress(ctx context.Context, req *pb.AddAddressReq) (
 		PrivateKey:    privateKey,
 		HdWalletIndex: hdWalletIndex,
 	}
-	err = s.keeper.AddKey(enclaveManagedKey, true)
+	err = s.Keeper.AddKey(enclaveManagedKey, true)
 	if err != nil {
 		log.Println("add key error: ", err)
 
@@ -260,7 +265,7 @@ func (s *enclaveServer) AddAddress(ctx context.Context, req *pb.AddAddressReq) (
 	}, nil
 }
 
-func (s *enclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp, error) {
+func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp, error) {
 	keyId := req.KeyId
 	hdWalletIndex := req.HdWalletIndex
 	encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
@@ -275,7 +280,7 @@ func (s *enclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 			b) 未提供 KeyId，根据 HdWalletIndex 去生成私钥
 	*/
 	if len(encodedEncryptedPrivateKey) != 0 {
-		privateKey, err = s.keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
+		privateKey, err = s.Keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
 		if err != nil {
 			log.Println("decrypt private key error: ", err)
 
@@ -288,7 +293,7 @@ func (s *enclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 		}
 	} else {
 		if len(keyId) != 0 {
-			privateKey, err = s.keeper.Get(keyId)
+			privateKey, err = s.Keeper.Get(keyId)
 			if err != nil {
 				log.Println("get key error: ", err)
 
@@ -300,7 +305,7 @@ func (s *enclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 				}, nil
 			}
 		} else {
-			enclaveManagedKey, err := s.keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
+			enclaveManagedKey, err := s.Keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
 			if err != nil {
 				log.Println("generate address error: ", err)
 
