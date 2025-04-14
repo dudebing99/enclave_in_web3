@@ -4,7 +4,6 @@ import (
 	"context"
 	"enclave_in_web3/config"
 	"enclave_in_web3/dao"
-	"enclave_in_web3/dtos"
 	pb "enclave_in_web3/proto"
 	"enclave_in_web3/utils"
 	"github.com/gin-gonic/gin"
@@ -39,36 +38,47 @@ func (controller *KeyController) Setup() {
 }
 
 func (controller *KeyController) generateKey(c *gin.Context) {
-	var req dtos.GenerateKeyReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+	response := &pb.GenerateKeyRsp{}
+
+	rawData, err := c.GetRawData()
+	if err != nil {
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	keyId := req.KeyId
+	request := &pb.GenerateKeyReq{}
+	utils.Unmarshal(rawData, request)
+
+	keyId := request.KeyId
 	if len(keyId) != 0 && !utils.IsValidKeyId(keyId) {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+			Msg:  "invalid params: key id",
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
 	debug := viper.GetBool("gateway.debug")
 	if !debug {
 		// 生产模式，不允许返回明文私钥
-		showPrivateKey := req.ShowPrivateKey
+		showPrivateKey := request.ShowPrivateKey
 		if showPrivateKey {
-			c.JSON(http.StatusOK, gin.H{
-				"req_id":     utils.ParseRequestId(c),
-				"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-				"error_msg":  "invalid params: show_private_key should be FALSE in production env",
-				"data":       nil})
+			response.Error = &pb.Error{
+				Code: pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+				Msg:  "invalid params: show_private_key should be FALSE in production env",
+			}
+
+			responseStr := utils.Marshal(response)
+			c.String(http.StatusOK, responseStr)
 			return
 		}
 	}
@@ -79,11 +89,13 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	defer conn.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -99,11 +111,13 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	defer cc.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -111,56 +125,55 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err := client.GenerateKey(ctx, &pb.GenerateKeyReq{
-		ShowPrivateKey: req.ShowPrivateKey,
-		KeyId:          req.KeyId,
-	})
+	response, err = client.GenerateKey(ctx, request)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	rsp := &dtos.GenerateKeyRsp{
-		KeyId:      response.KeyId,
-		Address:    response.Address,
-		PrivateKey: response.PrivateKey,
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"req_id":     utils.ParseRequestId(c),
-		"error_code": response.Error.Code,
-		"error_msg":  response.Error.Msg,
-		"data":       rsp})
+	responseStr := utils.Marshal(response)
+	c.String(http.StatusOK, responseStr)
 	return
 }
 
 func (controller *KeyController) addKey(c *gin.Context) {
-	var req dtos.AddKeyReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+	response := &pb.AddKeyRsp{}
+
+	rawData, err := c.GetRawData()
+	if err != nil {
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
+	request := &pb.AddKeyReq{}
+	utils.Unmarshal(rawData, request)
+
 	// 检查参数
-	keyId := req.KeyId
-	address := req.Address
-	privateKey := req.PrivateKey
+	keyId := request.KeyId
+	address := request.Address
+	privateKey := request.PrivateKey
 	if !utils.IsValidKeyId(keyId) ||
 		!utils.IsValidEthereumAddress(address) ||
 		!utils.IsValidPrivateKey(privateKey) {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+			Msg:  "invalid params",
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -170,11 +183,13 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	defer conn.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -190,11 +205,13 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	defer cc.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -202,37 +219,35 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err := client.AddKey(ctx, &pb.AddKeyReq{
-		KeyId:      req.KeyId,
-		Address:    req.Address,
-		PrivateKey: req.PrivateKey,
-	})
+	response, err = client.AddKey(ctx, request)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	rsp := &dtos.AddKeyRsp{}
-	c.JSON(http.StatusOK, gin.H{
-		"req_id":     utils.ParseRequestId(c),
-		"error_code": response.Error.Code,
-		"error_msg":  response.Error.Msg,
-		"data":       rsp})
+	responseStr := utils.Marshal(response)
+	c.String(http.StatusOK, responseStr)
 	return
 }
 
 func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
-	var req dtos.SetEncryptionSeedReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+	response := &pb.SetEncryptionSeedRsp{}
+
+	rawData, err := c.GetRawData()
+	if err != nil {
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -242,11 +257,13 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	defer conn.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -262,11 +279,13 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	defer cc.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -274,39 +293,45 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err := client.SetEncryptionSeed(ctx, &pb.SetEncryptionSeedReq{
-		EncryptionSeed: req.EncryptionSeed,
-	})
+	request := &pb.SetEncryptionSeedReq{}
+	utils.Unmarshal(rawData, request)
+
+	response, err = client.SetEncryptionSeed(ctx, request)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	rsp := &dtos.SetEncryptionSeedRsp{}
-	c.JSON(http.StatusOK, gin.H{
-		"req_id":     utils.ParseRequestId(c),
-		"error_code": response.Error.Code,
-		"error_msg":  response.Error.Msg,
-		"data":       rsp})
+	responseStr := utils.Marshal(response)
+	c.String(http.StatusOK, responseStr)
 	return
 }
 
 func (controller *KeyController) generateAddress(c *gin.Context) {
-	var req dtos.GenerateAddressReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+	response := &pb.GenerateAddressRsp{}
+
+	rawData, err := c.GetRawData()
+	if err != nil {
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	number := req.Number
+	request := &pb.GenerateAddressReq{}
+	utils.Unmarshal(rawData, request)
+
+	number := request.Number
 	if number == 0 {
 		number = 1
 	} else if number > utils.MaxNumberInNewAddress {
@@ -319,11 +344,13 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	defer conn.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -339,11 +366,13 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	defer cc.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -351,32 +380,19 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err := client.GenerateAddress(ctx, &pb.GenerateAddressReq{
-		ShowPrivateKey: req.ShowPrivateKey,
-		Number:         req.Number,
-		IsEphemeral:    req.IsEphemeral,
-		IsHdWallet:     req.IsHdWallet,
-	})
+	response, err = client.GenerateAddress(ctx, request)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	rsp := make([]*dtos.Address, 0)
-	for _, address := range response.Addresses {
-		rsp = append(rsp, &dtos.Address{
-			KeyId:         address.KeyId,
-			Address:       address.Address,
-			PrivateKey:    "", //默认不返回加密之后的私钥给应用层
-			HdWalletIndex: address.HdWalletIndex,
-		})
-	}
-
-	for _, address := range response.Addresses {
+	for index, address := range response.Addresses {
 		k := []byte(address.KeyId)
 		v, _ := proto.Marshal(address)
 
@@ -384,20 +400,21 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		if enablePersistence {
 			err = dao.Set(k, v, "keystore")
 			if err != nil {
-				c.JSON(http.StatusOK, gin.H{
-					"req_id":     utils.ParseRequestId(c),
-					"error_code": pb.ErrorCode_ERROR_CODE_DB_ERROR,
-					"error_msg":  "persist in leveldb error",
-					"data":       nil})
+				response.Error = &pb.Error{
+					Code: pb.ErrorCode_ERROR_CODE_DB_ERROR,
+					Msg:  err.Error(),
+				}
+
+				responseStr := utils.Marshal(response)
+				c.String(http.StatusOK, responseStr)
 				return
 			}
 		}
+
+		response.Addresses[index].PrivateKey = "" // 默认不返回加密的私钥给应用层
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"req_id":     utils.ParseRequestId(c),
-		"error_code": response.Error.Code,
-		"error_msg":  response.Error.Msg,
-		"data":       rsp})
+	responseStr := utils.Marshal(response)
+	c.String(http.StatusOK, responseStr)
 	return
 }

@@ -5,7 +5,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func Marshal(m proto.Message) (string, error) {
+func Marshal(m proto.Message) string {
 	marshallOpts := protojson.MarshalOptions{
 		Multiline:       false, // 多行输出（更漂亮）
 		Indent:          "",    // 缩进格式
@@ -15,23 +15,19 @@ func Marshal(m proto.Message) (string, error) {
 	}
 
 	jsonBytes, err := marshallOpts.Marshal(m)
-	if err != nil {
-		return "", err
-	}
+	CheckError(err)
 
-	return string(jsonBytes), nil
+	return string(jsonBytes)
 }
 
-func Unmarshal(jsonStr string, pb proto.Message) error {
+func Unmarshal(jsonBytes []byte, pb proto.Message) {
 	unmarshalOpts := protojson.UnmarshalOptions{
 		DiscardUnknown: true, // 忽略 JSON 中多余的字段
 		AllowPartial:   true, // 允许部分字段缺失
 	}
 
-	err := unmarshalOpts.Unmarshal([]byte(jsonStr), pb)
-	if err != nil {
-		return err
-	}
+	err := unmarshalOpts.Unmarshal(jsonBytes, pb)
+	CheckError(err)
 
-	return nil
+	return
 }

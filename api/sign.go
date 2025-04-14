@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"enclave_in_web3/config"
-	"enclave_in_web3/dtos"
 	pb "enclave_in_web3/proto"
 	"enclave_in_web3/utils"
 	"github.com/gin-gonic/gin"
@@ -34,13 +33,17 @@ func (controller *SignController) Setup() {
 }
 
 func (controller *SignController) sign(c *gin.Context) {
-	var req dtos.SignReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"error_msg":  "invalid params",
-			"data":       nil})
+	response := &pb.SignRsp{}
+
+	rawData, err := c.GetRawData()
+	if err != nil {
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -50,11 +53,13 @@ func (controller *SignController) sign(c *gin.Context) {
 	defer conn.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -70,11 +75,13 @@ func (controller *SignController) sign(c *gin.Context) {
 	defer cc.Close()
 
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
@@ -82,28 +89,22 @@ func (controller *SignController) sign(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err := client.Sign(ctx, &pb.SignReq{
-		KeyId:         req.KeyId,
-		HdWalletIndex: req.HdWalletIndex,
-		PrivateKey:    req.PrivateKey,
-		Hash:          req.Hash,
-	})
+	request := &pb.SignReq{}
+	utils.Unmarshal(rawData, request)
+
+	response, err = client.Sign(ctx, request)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"req_id":     utils.ParseRequestId(c),
-			"error_code": pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
-			"error_msg":  err.Error(),
-			"data":       nil})
+		response.Error = &pb.Error{
+			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
+			Msg:  err.Error(),
+		}
+
+		responseStr := utils.Marshal(response)
+		c.String(http.StatusOK, responseStr)
 		return
 	}
 
-	rsp := &dtos.SignRsp{
-		Signature: response.Signature,
-	}
-	c.JSON(http.StatusOK, gin.H{
-		"req_id":     utils.ParseRequestId(c),
-		"error_code": response.Error.Code,
-		"error_msg":  response.Error.Msg,
-		"data":       rsp})
+	responseStr := utils.Marshal(response)
+	c.String(http.StatusOK, responseStr)
 	return
 }

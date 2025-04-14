@@ -17,18 +17,12 @@ func TestPb(t *testing.T) {
 		Time: time.Now().Format("2006-01-02 15:04:05"),
 	}
 
-	jsonStr, err := utils.Marshal(rsp)
-	if err != nil {
-		t.Fatal(err)
-	}
+	jsonStr := utils.Marshal(rsp)
 
 	t.Log(jsonStr)
 
 	rsp2 := &pb.TestKeeperRsp{}
-	err = utils.Unmarshal(jsonStr, rsp2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	utils.Unmarshal([]byte(jsonStr), rsp2)
 
 	t.Log(rsp2.String())
 }

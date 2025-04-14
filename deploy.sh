@@ -17,8 +17,3 @@ nitro-cli run-enclave --cpu-count 2 --memory 3000 --enclave-cid 22 --eif-path en
 sleep 5
 
 docker run --privileged -d --name enclave_client --network host enclave_client:latest
-
-sleep 5
-
-# test
-curl http://localhost:10000/api/test/client -X POST -s | jq
