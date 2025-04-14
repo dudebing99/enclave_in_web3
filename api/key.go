@@ -343,7 +343,7 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		return
 	}
 
-	for index, address := range response.Addresses {
+	for index, address := range grpcResponse.Addresses {
 		k := []byte(address.KeyId)
 		v, _ := proto.Marshal(address)
 
