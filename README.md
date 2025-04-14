@@ -33,21 +33,9 @@
 
 ### 接口
 
-- Client 测试接口 `/api/test/client` `POST`
+- 测试接口 `/api/test/keeper` `POST`
 
-示例请求
-
-```bash
-curl http://localhost:10000/api/test/client -X POST -s | jq
-{
-  "data": null,
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "660f89fa334fd4d"
-}
-```
-
-- Keeper 测试接口 `/api/test/keeper` `POST`
+> 测试 client 与 keeper 通信是否正常
 
 示例请求
 
