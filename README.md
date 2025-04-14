@@ -145,20 +145,29 @@ curl --location 'http://localhost:10000/api/key/set_encryption_seed' \
 ```bash
 curl --location 'http://localhost:10000/api/key/generate_address' \
 --header 'Content-Type: application/json' \
---data '{}'
+--data '{"is_hd_wallet": true, "number": 2}'
 ```
 
 ```bash
 {
-    "data": {
-        "key_id": "6859c95b-92df-4058-9e7c-75192b369cb5",
-        "address": "0x7Dd4680922A2600046f231e88F702515AE716b06",
-        "private_key": "63cd11211f1aa0d29a14258acc1ce39d01ee22eecae61424613b87b555b6c9b152b653435be00c3109aa869a3e5fbd8ce0e93ef78a9ab27f0583e4863eadd5d736e4bc7f5b33f5b13eeea611e98677ac",
-        "hd_wallet_index": 0
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "addresses": [
+    {
+      "key_id": "8c339fe7-d9a8-4e23-b549-83dc79957cc4",
+      "address": "0x041E09Ac4EDf9c8198FBedD82c89FF88D72c67e2",
+      "private_key": "",
+      "hd_wallet_index": 2
     },
-    "error_code": 0,
-    "error_msg": "ok",
-    "req_id": "3c407421941b9c2"
+    {
+      "key_id": "ee48dc2a-d187-44cf-8e10-fda9f2d5b49c",
+      "address": "0xc8bDCB8629C6FaD267D632c3ca358646ee8B1dCd",
+      "private_key": "",
+      "hd_wallet_index": 3
+    }
+  ]
 }
 ```
 
@@ -257,13 +266,6 @@ Started enclave with enclave-cid: 22, memory: 3000 MiB, cpu-ids: [1, 3]
     3
   ],
   "MemoryMiB": 3000
-}
-a3391039825c1ebbfa2f291343d6b2df8ec0915cc564bc212aebb72e87b5b43b
-{
-  "data": null,
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "4fd925f36935691"
 }
 ```
 
