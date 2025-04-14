@@ -16,7 +16,6 @@ import (
 	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/proto"
 	"net"
 	"time"
@@ -82,21 +81,19 @@ func loadKeystore() error {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		return err
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
 
-	cc, err := grpc.NewClient(
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -105,8 +102,6 @@ func loadKeystore() error {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	// 从持久化存储加载数据
 	target := "keystore"

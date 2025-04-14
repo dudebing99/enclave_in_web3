@@ -10,7 +10,6 @@ import (
 	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/proto"
 	"net"
 	"net/http"
@@ -85,28 +84,18 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		response.Error = &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			Msg:  err.Error(),
-		}
-
-		responseStr := utils.Marshal(response)
-		c.String(http.StatusOK, responseStr)
-		return
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
-
-	cc, err := grpc.NewClient(
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -122,8 +111,6 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	grpcResponse, err := client.GenerateKey(ctx, request)
 	if err != nil {
@@ -179,28 +166,18 @@ func (controller *KeyController) addKey(c *gin.Context) {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		response.Error = &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			Msg:  err.Error(),
-		}
-
-		responseStr := utils.Marshal(response)
-		c.String(http.StatusOK, responseStr)
-		return
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
-
-	cc, err := grpc.NewClient(
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -216,8 +193,6 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	grpcResponse, err := client.AddKey(ctx, request)
 	if err != nil {
@@ -253,28 +228,18 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		response.Error = &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			Msg:  err.Error(),
-		}
-
-		responseStr := utils.Marshal(response)
-		c.String(http.StatusOK, responseStr)
-		return
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
-
-	cc, err := grpc.NewClient(
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -290,8 +255,6 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	request := &pb.SetEncryptionSeedReq{}
 	utils.Unmarshal(rawData, request)
@@ -340,28 +303,18 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		response.Error = &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			Msg:  err.Error(),
-		}
-
-		responseStr := utils.Marshal(response)
-		c.String(http.StatusOK, responseStr)
-		return
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
-
-	cc, err := grpc.NewClient(
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -377,8 +330,6 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	grpcResponse, err := client.GenerateAddress(ctx, request)
 	if err != nil {

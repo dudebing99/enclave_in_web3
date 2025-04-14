@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mdlayher/vsock"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"net"
 	"net/http"
 	"time"
@@ -49,28 +48,18 @@ func (controller *SignController) sign(c *gin.Context) {
 
 	vsockConfig := config.GetVsockConfig()
 	cid, port := vsockConfig.Cid, vsockConfig.Port
-	conn, err := vsock.Dial(cid, port, nil)
-	defer conn.Close()
-
-	if err != nil {
-		response.Error = &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-			Msg:  err.Error(),
-		}
-
-		responseStr := utils.Marshal(response)
-		c.String(http.StatusOK, responseStr)
-		return
+	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
+		return vsock.Dial(cid, port, nil)
 	}
 
-	dialer := func(context.Context, string) (net.Conn, error) {
-		return conn, nil
-	}
-
-	cc, err := grpc.NewClient(
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancel()
+	cc, err := grpc.DialContext(
+		ctx,
 		"vsock",
 		grpc.WithContextDialer(dialer),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInsecure(),
+		grpc.WithBlock(),
 	)
 	defer cc.Close()
 
@@ -86,8 +75,6 @@ func (controller *SignController) sign(c *gin.Context) {
 	}
 
 	client := pb.NewEnclaveServiceClient(cc)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
 
 	request := &pb.SignReq{}
 	utils.Unmarshal(rawData, request)
