@@ -86,7 +86,7 @@ func (controller *TestController) testKeeper(c *gin.Context) {
 	request := &pb.TestKeeperReq{}
 	utils.Unmarshal(rawData, request)
 
-	response, err = client.Test(ctx, request)
+	grpcResponse, err := client.Test(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -98,7 +98,7 @@ func (controller *TestController) testKeeper(c *gin.Context) {
 		return
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }

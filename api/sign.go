@@ -92,7 +92,7 @@ func (controller *SignController) sign(c *gin.Context) {
 	request := &pb.SignReq{}
 	utils.Unmarshal(rawData, request)
 
-	response, err = client.Sign(ctx, request)
+	grpcResponse, err := client.Sign(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -104,7 +104,7 @@ func (controller *SignController) sign(c *gin.Context) {
 		return
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }

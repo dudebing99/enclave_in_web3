@@ -125,7 +125,7 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err = client.GenerateKey(ctx, request)
+	grpcResponse, err := client.GenerateKey(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -137,7 +137,7 @@ func (controller *KeyController) generateKey(c *gin.Context) {
 		return
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }
@@ -219,7 +219,7 @@ func (controller *KeyController) addKey(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err = client.AddKey(ctx, request)
+	grpcResponse, err := client.AddKey(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -231,7 +231,7 @@ func (controller *KeyController) addKey(c *gin.Context) {
 		return
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }
@@ -296,7 +296,7 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 	request := &pb.SetEncryptionSeedReq{}
 	utils.Unmarshal(rawData, request)
 
-	response, err = client.SetEncryptionSeed(ctx, request)
+	grpcResponse, err := client.SetEncryptionSeed(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -308,7 +308,7 @@ func (controller *KeyController) setEncryptionSeed(c *gin.Context) {
 		return
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }
@@ -380,7 +380,7 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
-	response, err = client.GenerateAddress(ctx, request)
+	grpcResponse, err := client.GenerateAddress(ctx, request)
 	if err != nil {
 		response.Error = &pb.Error{
 			Code: pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR,
@@ -414,7 +414,7 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 		response.Addresses[index].PrivateKey = "" // 默认不返回加密的私钥给应用层
 	}
 
-	responseStr := utils.Marshal(response)
+	responseStr := utils.Marshal(grpcResponse)
 	c.String(http.StatusOK, responseStr)
 	return
 }
