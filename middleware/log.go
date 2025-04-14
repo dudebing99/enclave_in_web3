@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang/glog"
 	"github.com/spf13/viper"
-	"io/ioutil"
+	"io"
 	"strings"
 	"time"
 )
@@ -34,7 +34,7 @@ func LoggerToFile() gin.HandlerFunc {
 			panic(err.Error())
 		}
 
-		c.Request.Body = ioutil.NopCloser(bytes.NewBuffer(requestBody)) // 关键点
+		c.Request.Body = io.NopCloser(bytes.NewBuffer(requestBody)) // 关键点
 		writer := responseWriter{
 			c.Writer,
 			bytes.NewBuffer([]byte{}),
