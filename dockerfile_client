@@ -1,7 +1,7 @@
 FROM golang:1.23-alpine AS builder
 
 # Install dependencies for building (if needed, e.g., git for fetching dependencies)
-RUN apk add --no-cache gcc libc-dev make
+RUN apk add --no-cache gcc libc-dev make git
 
 WORKDIR /enclave_in_web3
 
