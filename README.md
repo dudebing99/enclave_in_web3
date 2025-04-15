@@ -170,6 +170,16 @@ curl 'http://localhost:10000/api/key/generate_address' -X POST -d '{"is_hd_walle
 }
 ```
 
+- HTTP 响应头部包含 Request-Id，结合日志文件可以追踪业务或者排查错误
+
+```bash
+< HTTP/1.1 200 OK
+< Content-Type: text/plain; charset=utf-8
+< Request-Id: 4a80058c306d291
+< Date: Tue, 15 Apr 2025 02:59:39 GMT
+< Content-Length: 191
+```
+
 ## ENCLAVE KEEPER
 
 暂无
