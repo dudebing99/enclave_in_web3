@@ -27,7 +27,6 @@ jobs:
       # Step 3: Build the Docker image
       - name: Build Docker image
         run: |
-          bash ./version.sh && \
           docker build . --file dockerfile_keeper --tag ${{ secrets.DOCKER_USERNAME }}/enclave_keeper:latest
 
       # Step 4: Push the Docker image to Docker Hub
