@@ -48,6 +48,7 @@ curl http://localhost:10000/api/test/keeper -X POST -d '{"echo":"hello"}' -s | j
   },
   "echo": "hello",
   "time": "2025-04-15 09:11:41"
+}
 ```
 
 - 生成私钥接口 `/api/key/generate` `POST`
