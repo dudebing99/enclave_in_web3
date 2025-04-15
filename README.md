@@ -133,9 +133,13 @@ curl http://localhost:10000/api/sign -X POST -d '{"key_id": "b16a2659-a332-4293-
 示例请求
 
 ```bash
-curl --location 'http://localhost:10000/api/key/set_encryption_seed' \
---header 'Content-Type: application/json' \
---data '{"encryption_seed":"oXuVXyjjGR5YdmNxf&Qjut2b-6s*wnU!DOqPSAUW#(5k!rrYnn)uAc_DOL-VkENJU-"}'
+curl 'http://localhost:10000/api/key/set_encryption_seed' -X POST -d '{"encryption_seed":"oXuVXyjjGR5YdmNxf&Qjut2b-6s*wnU!DOqPSAUW#(5k!rrYnn)uAc_DOL-VkENJU-"}' -s | jq
+{
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  }
+}
 ```
 
 - 生成地址接口 `/api/key/generate_address` `POST`
@@ -143,12 +147,7 @@ curl --location 'http://localhost:10000/api/key/set_encryption_seed' \
 示例请求
 
 ```bash
-curl --location 'http://localhost:10000/api/key/generate_address' \
---header 'Content-Type: application/json' \
---data '{"is_hd_wallet": true, "number": 2}'
-```
-
-```bash
+curl 'http://localhost:10000/api/key/generate_address' -X POST -d '{"is_hd_wallet": true, "number": 2}' -s | jq
 {
   "error": {
     "code": 0,
