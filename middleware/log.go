@@ -62,6 +62,10 @@ func LoggerToFile() gin.HandlerFunc {
 		// 请求 IP
 		clientIP := c.ClientIP()
 
+		// Request Id
+		requestId := c.Writer.Header().Get("req_id")
+		//c.Set("req_id", requestId)
+
 		//responseHeader := c.Writer.Header()
 		//responseBodySize := c.Writer.Size()
 		responseBody := writer.b.String()
@@ -74,14 +78,8 @@ func LoggerToFile() gin.HandlerFunc {
 		}
 
 		// 日志格式
-		glog.Infof("| %3d | %13v | %15s | %s | %s | %s -> %s\n",
-			statusCode,
-			latencyTime,
-			clientIP,
-			reqMethod,
-			reqUri,
-			string(requestBody),
-			responseBody,
+		glog.Infof("| %s | %3d | %13v | %15s | %s | %s | %s -> %s\n",
+			requestId, statusCode, latencyTime, clientIP, reqMethod, reqUri, string(requestBody), responseBody,
 		)
 	}
 }
