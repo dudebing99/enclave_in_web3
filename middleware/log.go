@@ -63,7 +63,7 @@ func LoggerToFile() gin.HandlerFunc {
 		clientIP := c.ClientIP()
 
 		// Request Id
-		requestId := c.Writer.Header().Get("req_id")
+		requestId := c.Writer.Header().Get("Request-Id")
 		//c.Set("req_id", requestId)
 
 		//responseHeader := c.Writer.Header()
