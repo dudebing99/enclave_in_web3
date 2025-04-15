@@ -16,6 +16,7 @@ import (
 
 func main() {
 	fmt.Println("Starting enclave keeper ...")
+	utils.PrintVersion()
 
 	// 初始化配置文件
 	config.InitConfig()

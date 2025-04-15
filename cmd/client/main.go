@@ -25,6 +25,7 @@ func main() {
 	defer glog.Flush()
 
 	fmt.Println("Starting gateway ...")
+	utils.PrintVersion()
 
 	frame.InitFramework()
 	defer frame.ReleaseFramework()
