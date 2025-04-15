@@ -12,6 +12,8 @@ bin/
 
 proto/*.go
 
+utils/version.go
+
 # go.mod
 # go.sum
 
