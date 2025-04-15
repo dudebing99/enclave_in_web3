@@ -85,7 +85,7 @@ func (k *Keeper) Get(keyId string) (privateKey string, err error) {
 		return v.(EnclaveManagedKey).PrivateKey, nil
 	}
 
-	return "", errors.New(fmt.Sprintf("%s not found", keyId))
+	return "", fmt.Errorf("key id: %s not found", keyId)
 }
 
 func (k *Keeper) GenerateKey() (EnclaveManagedKey, error) {
@@ -209,7 +209,7 @@ func (k *Keeper) GenerateHdWalletAddressWithIndex(hdWalletIndex uint32) (Enclave
 
 func (k *Keeper) isReady() (err error) {
 	if len(k.encryptionKey) == 0 {
-		err = errors.New(fmt.Sprintf("encryption seeds absent, expected %d, got %d", k.count, len(k.seeds)))
+		err = fmt.Errorf("encryption seeds absent, expected %d, got %d", k.count, len(k.seeds))
 		return
 	}
 
@@ -225,7 +225,7 @@ func (k *Keeper) SetEncryptionSeed(seed string) error {
 	}
 
 	if len(seed) > k.maxSeedLen || len(seed) < k.minSeedLen {
-		return errors.New(fmt.Sprintf("key's length should between %d and %d", k.minSeedLen, k.maxSeedLen))
+		return fmt.Errorf("key's length should between %d and %d", k.minSeedLen, k.maxSeedLen)
 	}
 
 	k.seeds = append(k.seeds, seed)

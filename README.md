@@ -42,14 +42,12 @@
 ```bash
 curl http://localhost:10000/api/test/keeper -X POST -d '{"echo":"hello"}' -s | jq
 {
-  "data": {
-    "echo": "hello",
-    "time" "2025-04-07 17:27:11"
+  "error": {
+    "code": 0,
+    "msg": "ok"
   },
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "660f89fa334fd4d"
-}
+  "echo": "hello",
+  "time": "2025-04-15 09:11:41"
 ```
 
 - 生成私钥接口 `/api/key/generate` `POST`
@@ -59,14 +57,13 @@ curl http://localhost:10000/api/test/keeper -X POST -d '{"echo":"hello"}' -s | j
 ```bash
 curl http://localhost:10000/api/key/generate -X POST -d '{}' -s | jq
 {
-  "data": {
-    "key_id": "c39bb0aa-6bb7-49f8-8e72-e52804116be4",
-    "address": "0x9B4cdDc18468d31ea1bE45F3d106791D9fcfBB11",
-    "private_key": ""
+  "error": {
+    "code": 0,
+    "msg": "ok"
   },
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "6f28005c98bb76f"
+  "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
+  "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
+  "private_key": ""
 }
 ```
 
@@ -75,14 +72,13 @@ curl http://localhost:10000/api/key/generate -X POST -d '{}' -s | jq
 ```bash
 curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":true}' -s | jq
 {
-  "data": {
-    "key_id": "540c039e-b7ef-493f-bf66-7d6cdbcc8b34",
-    "address": "0x162E4cc18A66731571A244840645fd58048B308f",
-    "private_key": "1db13f9c3a3c91c9949f26040d33504ccb08d71acff4f76782b897a9383b7dc4"
+  "error": {
+    "code": 0,
+    "msg": "ok"
   },
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "ddc161a32bf1958"
+  "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
+  "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
+  "private_key": "1db13f9c3a3c91c9949f26040d33504ccb08d71acff4f76782b897a9383b7dc4"
 }
 ```
 
@@ -93,10 +89,10 @@ curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":tru
 ```bash
 curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c75-bb6e-38a35e818680","address":"0x5d1D0e4A7775BD50565af85b679E726648753bC5","private_key":"ac904c67de52249561ea562f3190a7c875346c697ad80d8b037fecf688959293"}' -s | jq
 {
-    "data": {},
-    "error_code": 0,
-    "error_msg": "ok",
-    "req_id": "664f14586ce69ba"
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  }
 }
 ```
 
@@ -107,12 +103,11 @@ curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c7
 ```bash
 curl http://localhost:10000/api/sign -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
 {
-  "data": {
-    "signature": "28452ff9a942394973473de7b8a9f31e819dcf60d7bf592359a450966db8ad697e37b0f8889e8936fc895b12c3b58cfc27a879bbd3836363d9fa6813125a4e9500"
+  "error": {
+    "code": 0,
+    "msg": "ok"
   },
-  "error_code": 0,
-  "error_msg": "ok",
-  "req_id": "edab97585da11aa"
+  "signature": "5a5392e0454e4c68339d62193dc1393082ca03cdf30e856ea54e60931bb1595467879a130cbf3e0149c96ef31f4e4e654adb6daa67541b13cc263d798aa4e27a00"
 }
 ```
 
@@ -121,10 +116,11 @@ curl http://localhost:10000/api/sign -X POST -d '{"key_id": "f47ac10b-58cc-0372-
 ```bash
 curl http://localhost:10000/api/sign -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
 {
-  "data": null,
-  "error_code": 2,
-  "error_msg": "fetch key error: not found",
-  "req_id": "97668ad762a6675"
+  "error": {
+    "code": 2,
+    "msg": "key id: b16a2659-a332-4293-9604-a8d1b3f879a3 not found"
+  },
+  "signature": ""
 }
 ```
 
