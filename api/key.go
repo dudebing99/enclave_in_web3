@@ -362,7 +362,7 @@ func (controller *KeyController) generateAddress(c *gin.Context) {
 			}
 		}
 
-		response.Addresses[index].PrivateKey = "" // 默认不返回加密的私钥给应用层
+		grpcResponse.Addresses[index].PrivateKey = "" // 默认不返回加密的私钥给应用层
 	}
 
 	responseStr := utils.Marshal(grpcResponse)
