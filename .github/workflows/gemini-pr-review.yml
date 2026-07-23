@@ -3,26 +3,27 @@ name: Gemini AI PR Review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # 允许在评论中手动触发
+  issue_comment:
+    types: [created, edited]
 
 permissions:
   contents: read
-  pull-requests: write # 必须赋予写权限以发表评论
+  pull-requests: write 
 
 jobs:
   review:
+    # 限制仅在 PR 提交时，或者在评论中输入了 /gemini-review 指令时才运行
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/gemini-review')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # 必须获取完整提交历史以进行 diff 对比
+          fetch-depth: 0 
 
-      - name: Run Gemini Code Review
-        uses: petarzarkov/gemini-ai-code-review-action@v1.1.3
-        with:
-          model: "gemini-2.5-pro" # 可视需求切换为速度更快的 gemini-3.5-flash
-          exclude: "*.md, *.json, package-lock.json, *.yml" # 排除不需要审查的静态文件格式
-          enable_conversation_context: "true" # 开启上下文连贯性，避免对同一问题重复提醒
+      - name: Gemini AI Code Review
+        uses: truongnh1992/gemini-ai-code-reviewer@v9.2.1
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # GitHub 默认提供，无需额外生成
