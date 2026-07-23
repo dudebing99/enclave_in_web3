@@ -25,4 +25,3 @@ clean:
 go-deps:
 	@mkdir -p bin && sh version.sh
 	@cp -r conf bin/
-
