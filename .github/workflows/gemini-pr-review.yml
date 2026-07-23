@@ -1,9 +1,8 @@
 name: Gemini AI PR Review
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-  # 允许在评论中手动触发
+  # pull_request:
+  #   types: [opened, synchronize, reopened]
   issue_comment:
     types: [created, edited]
 
