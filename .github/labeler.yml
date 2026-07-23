@@ -1,30 +1,42 @@
-# Add 'root' label to any root file changes
-# Quotation marks are required for the leading asterisk
-root:
-  - changed-files:
-      - any-glob-to-any-file: '*'
+# .github/labeler.yml
 
-# Add 'AnyChange' label to any changes within the entire repository
-AnyChange:
+# 1. 基于文件路径匹配 (Changed Files)
+# 任何修改了 src/components 下文件的 PR 打上 "frontend" 标签
+frontend:
   - changed-files:
-      - any-glob-to-any-file: '**'
+      - any-glob-to-any-file: 'src/components/**/*'
 
-# Add 'Documentation' label to any change to .md files within the entire repository
-Documentation:
+# 任何修改了 tests 目录下所有测试文件的 PR 打上 "test" 标签
+test:
+  - changed-files:
+      - all-globs-to-all-files: 'tests/**/*.spec.ts'
+
+# 文档更新：匹配 .md 文件，但排除 README.md
+documentation:
   - changed-files:
       - any-glob-to-any-file: '**/*.md'
+      - all-globs-to-all-files: '!README.md'
 
-# Add 'source' label to any change to src files within the source dir EXCEPT for the docs sub-folder
-source:
-  - all:
-      - changed-files:
-          - any-glob-to-any-file: 'src/**/*'
-          - all-globs-to-all-files: '!src/docs/*'
-
-# Add 'feature' label to any PR where the head branch name starts with `feature` or has a `feature` section in the name
+# 2. 基于分支名称匹配 (Branch Names)
+# 如果头部分支以 feature/ 开头，打上 "feature" 标签
 feature:
-  - head-branch: '^feature|feature'
-  
-# Add 'release' label to any PR that is opened against the `main` branch
-release:
-  - base-branch: 'main'
+  - head-branch: ['^feature/']
+
+# 如果头部分支以 fix/ 或 bugfix/ 开头，打上 "bugfix" 标签
+bugfix:
+  - head-branch: ['^fix/', '^bugfix/']
+
+# 3. 组合条件 (Complex Logic)
+# 只有当同时修改了后端代码 AND 分支名为 release/* 时，才打上 "release-candidate" 标签
+release-candidate:
+  - all:
+      - head-branch: ['^release/']
+      - changed-files:
+          - any-glob-to-any-file: 'server/**/*'
+
+# 4. 全局配置选项 (可选)
+# 限制每个 PR 最多自动添加的文件相关标签数量，防止标签爆炸
+changed-files-labels-limit: 5
+
+# 忽略文件变更数量超过 100 的 PR (通常是大重构或格式化)，避免性能问题
+max-files-changed: 100
