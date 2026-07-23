@@ -90,7 +90,7 @@ jobs:
       shell: bash
       run: |
         if [ -f Makefile ]; then
-          make build || echo "Build with make failed, but continuing with CodeQL analysis"
+          make all || echo "Build with make failed, but continuing with CodeQL analysis"
         elif [ -f go.mod ]; then
           go build ./... || echo "Build with go failed, but continuing with CodeQL analysis"
         fi
