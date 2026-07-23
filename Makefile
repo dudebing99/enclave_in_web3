@@ -24,6 +24,6 @@ clean:
 
 go-deps:
 	@mkdir -p bin && sh version.sh
-	 /s@cp -r conf bin/
+	@cp -r conf bin/
 
 # test PR diff
