@@ -36,7 +36,7 @@ release-candidate:
 
 # 4. 全局配置选项 (可选)
 # 限制每个 PR 最多自动添加的文件相关标签数量，防止标签爆炸
-changed-files-labels-limit: 5
+changed-files-labels-limit: "5"
 
 # 忽略文件变更数量超过 100 的 PR (通常是大重构或格式化)，避免性能问题
 max-files-changed: 100
