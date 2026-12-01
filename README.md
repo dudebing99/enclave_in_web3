@@ -15,7 +15,9 @@ Keeper 重启后内存中的密钥会全部丢失，请由上层业务系统自�
 
 | 链 | `chain` 取值 | 别名 | 曲线 | 地址格式 | 签名输入 | 签名输出（hex） |
 | --- | --- | --- | --- | --- | --- | --- |
+| Algorand | `algorand` | `algo` | ed25519 | Base32(pubkey \|\| SHA-512/256 校验和)，58 字符 | 任意字节 | 64 字节 ed25519 |
 | Bitcoin | `bitcoin` | `btc` | secp256k1 | P2PKH 主网，Base58Check（`1...`） | 32 字节 digest | DER 编码 ECDSA |
+| Bitcoin Cash | `bitcoincash` | `bch` | secp256k1 | CashAddr P2PKH（`bitcoincash:q...`） | 32 字节 digest | DER 编码 ECDSA |
 | Ethereum | `ethereum` | `eth` | secp256k1 | EIP-55 校验和地址（`0x...`） | 32 字节 digest | 65 字节 `R \|\| S \|\| V`，`V` 为 0/1 |
 | Solana | `solana` | `sol` | ed25519 | Base58 公钥 | 任意字节 | 64 字节 ed25519 |
 | XRP | `xrp` | `ripple` | secp256k1 | Classic Address（`r...`），Ripple Base58Check | 32 字节 digest | DER 编码 ECDSA |
@@ -23,23 +25,34 @@ Keeper 重启后内存中的密钥会全部丢失，请由上层业务系统自�
 | Aptos | `aptos` | `apt` | ed25519 | `0x` + `sha3-256(pubkey \|\| 0x00)` | 任意字节 | 64 字节 ed25519 |
 | Polkadot | `polkadot` | `dot`, `polk` | sr25519 | SS58，network prefix `0`（`1...`） | 任意字节 | 64 字节 sr25519（substrate signing context） |
 | Cosmos / Atom | `cosmos` | `atom` | secp256k1 | Bech32，HRP `cosmos`（`cosmos1...`） | 32 字节 digest | 64 字节 `R \|\| S` |
+| Starknet | `starknet` | `stark`, `strk` | Stark curve | `0x...`，OpenZeppelin 账户合约地址（counterfactual） | 32 字节 hash（felt） | 64 字节 `r \|\| s` |
+| Stellar / XLM | `stellar` | `xlm` | ed25519 | StrKey 账户地址（`G...`），56 字符 | 任意字节 | 64 字节 ed25519 |
 | TON | `ton` | - | ed25519 | Wallet v4r2 用户友好地址（`UQ...`） | 任意字节 | 64 字节 ed25519 |
 | TRON | `tron` | `trx` | secp256k1 | Base58Check（`T...`） | 32 字节 digest | 65 字节 `R \|\| S \|\| V`，`V` 为 27/28 |
+| Ultima / UChain | `ultima` | `uc`, `uchain` | secp256k1 | Base58Check(0x0f50 \|\| hash160)（`UC...`） | 32 字节 digest | DER 编码 ECDSA |
 
 说明：
 
-- **secp256k1 链**（Bitcoin、Ethereum、XRP、Cosmos、TRON）的 `data` 必须是 32 字节
-  digest，调用方需要先按各链规则做哈希（例如 Ethereum 用 Keccak-256，Bitcoin 用
-  double-SHA256）。
-- **ed25519 / sr25519 链**（Solana、Sui、Aptos、TON、Polkadot）的 `data` 是待签名的原始
-  字节，链上需要的 intent、domain separator 等前缀由调用方自行拼接。
+- **secp256k1 链**（Bitcoin、Bitcoin Cash、Ethereum、XRP、Cosmos、TRON、Ultima）的
+  `data` 必须是 32 字节 digest，调用方需要先按各链规则做哈希（例如 Ethereum 用
+  Keccak-256，Bitcoin/Bitcoin Cash 用 double-SHA256）。
+- **ed25519 / sr25519 链**（Algorand、Solana、Stellar、Sui、Aptos、TON、Polkadot）的
+  `data` 是待签名的原始字节，链上需要的 intent、domain separator 等前缀由调用方自行拼接。
+- **Starknet** 的 `data` 必须是 32 字节消息哈希（felt）；签名返回 `r || s`，需要拆成两个
+  felt 使用。
 - 私钥格式：secp256k1 为 32 字节；ed25519 为 32 字节 seed（签名时也接受 64 字节展开私钥）；
-  Polkadot sr25519 为 32 字节 mini secret（也接受 64 字节 secret）。
-- 公钥格式：secp256k1 返回 33 字节压缩公钥；ed25519/sr25519 返回 32 字节公钥。
+  Polkadot sr25519 为 32 字节 mini secret（也接受 64 字节 secret）；Starknet 为 32 字节
+  标量（felt，必须小于 Stark 曲线阶）。
+- 公钥格式：secp256k1 返回 33 字节压缩公钥；ed25519/sr25519 返回 32 字节公钥；Starknet
+  返回 32 字节 Stark 公钥 x 坐标。
+- Starknet 地址使用固定的 OpenZeppelin 账户 class hash
+  `0x061dac032f228abef9c6626f995015233097ae253a7f72d68552db02f2971b8f`、salt `0`、
+  deployer `0` 计算。若账户使用其他 class hash，请自行重新计算合约地址。
 - TON 地址基于 wallet v4r2 合约的 state init 计算，输出 non-bounceable 主网地址（`UQ...`），
   原始 `0:<64 hex>` 形式可自行转换。
 - Cosmos 默认使用 Cosmos Hub 的 `cosmos` HRP；其他 Cosmos 链可以复用签名逻辑，地址需要按
   对应 HRP 重新编码。
+- Bitcoin Cash 输出带 `bitcoincash:` 前缀的 CashAddr；Ultima 输出 UChain 主网 `UC...` 地址。
 
 ## 架构与网络层
 
@@ -143,15 +156,20 @@ curl http://localhost:10000/api/health -s | jq
   "echo": "",
   "time": "2025-04-15 09:11:41",
   "chains": [
+    "algorand",
     "aptos",
     "bitcoin",
+    "bitcoincash",
     "cosmos",
     "ethereum",
     "polkadot",
     "solana",
+    "starknet",
+    "stellar",
     "sui",
     "ton",
     "tron",
+    "ultima",
     "xrp"
   ]
 }
@@ -232,13 +250,18 @@ curl http://localhost:10000/api/address/generate -X POST \
 }
 ```
 
-生成 Bitcoin、Polkadot、TON、TRON 地址：
+生成其他链地址：
 
 ```bash
 curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"btc"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"bch"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"algo"}' -s | jq
 curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"dot"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"xlm"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"strk"}' -s | jq
 curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ton"}' -s | jq
 curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"trx"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ultima"}' -s | jq
 ```
 
 ### 签名

@@ -17,6 +17,8 @@ import (
 func TestNormalize(t *testing.T) {
 	cases := map[string]string{
 		"BTC":        Bitcoin,
+		"bch":        BitcoinCash,
+		"algo":       Algorand,
 		"eth":        Ethereum,
 		"Sol":        Solana,
 		"ripple":     XRP,
@@ -25,6 +27,9 @@ func TestNormalize(t *testing.T) {
 		"polk":       Polkadot,
 		"atom":       Cosmos,
 		"trx":        Tron,
+		"xlm":        Stellar,
+		"strk":       Starknet,
+		"uchain":     Ultima,
 		" ethereum ": Ethereum,
 	}
 	for input, expected := range cases {
@@ -76,9 +81,17 @@ func TestGenerateAllChains(t *testing.T) {
 func assertAddressFormat(t *testing.T, chain, address string) {
 	t.Helper()
 	switch chain {
+	case Algorand:
+		if len(address) != 58 || strings.ToUpper(address) != address {
+			t.Fatalf("unexpected algorand address %q", address)
+		}
 	case Bitcoin:
 		if !strings.HasPrefix(address, "1") || len(address) < 26 || len(address) > 35 {
 			t.Fatalf("unexpected bitcoin address %q", address)
+		}
+	case BitcoinCash:
+		if !strings.HasPrefix(address, "bitcoincash:q") || len(address) != 54 {
+			t.Fatalf("unexpected bitcoin cash address %q", address)
 		}
 	case Ethereum:
 		if len(address) != 42 || !strings.HasPrefix(address, "0x") {
@@ -104,6 +117,14 @@ func assertAddressFormat(t *testing.T, chain, address string) {
 		if !strings.HasPrefix(address, "cosmos1") || len(address) != 45 {
 			t.Fatalf("unexpected cosmos address %q", address)
 		}
+	case Starknet:
+		if len(address) != 66 || !strings.HasPrefix(address, "0x") {
+			t.Fatalf("unexpected starknet address %q", address)
+		}
+	case Stellar:
+		if len(address) != 56 || !strings.HasPrefix(address, "G") {
+			t.Fatalf("unexpected stellar address %q", address)
+		}
 	case TON:
 		if len(address) != 48 || (!strings.HasPrefix(address, "UQ") && !strings.HasPrefix(address, "EQ")) {
 			t.Fatalf("unexpected ton address %q", address)
@@ -111,6 +132,10 @@ func assertAddressFormat(t *testing.T, chain, address string) {
 	case Tron:
 		if !strings.HasPrefix(address, "T") || len(address) != 34 {
 			t.Fatalf("unexpected tron address %q", address)
+		}
+	case Ultima:
+		if !strings.HasPrefix(address, "UC") || len(address) != 35 {
+			t.Fatalf("unexpected ultima address %q", address)
 		}
 	default:
 		t.Fatalf("no format assertion for chain %q", chain)
@@ -159,6 +184,40 @@ func TestKnownAddressVectors(t *testing.T) {
 	}
 	if tronAddress != "TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC" {
 		t.Fatalf("tron address = %q", tronAddress)
+	}
+
+	ultimaPrivateKey, _ := hex.DecodeString("d95a24029a083e65563a438f987e810d2b662da748988069619b5124a74bd4c4")
+	ultimaAddress, err := AddressFromPrivateKey(Ultima, ultimaPrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ultimaAddress != "UCTo3erAwNWi5vpwmQy8M7xckYu1uDqbgez" {
+		t.Fatalf("ultima address = %q", ultimaAddress)
+	}
+
+	zeroPublicKey := make([]byte, 32)
+	algorandAddress, err := AddressFromPublicKey(Algorand, zeroPublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if algorandAddress != "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ" {
+		t.Fatalf("algorand address = %q", algorandAddress)
+	}
+
+	stellarAddress, err := AddressFromPublicKey(Stellar, zeroPublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stellarAddress != "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF" {
+		t.Fatalf("stellar address = %q", stellarAddress)
+	}
+
+	cashAddr, err := cashAddrEncode("bitcoincash", 0x00, mustDecodeHex("76a04053bda0a88bda5177b86a15c3b29f559873"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cashAddr != "bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a" {
+		t.Fatalf("bitcoin cash cashaddr = %q", cashAddr)
 	}
 
 	// RFC 8032 ed25519 test vector.
@@ -241,15 +300,15 @@ func TestSignAllChains(t *testing.T) {
 			if len(signature) == 0 {
 				t.Fatal("empty signature")
 			}
-			assertSignature(t, chain, keyPair.PublicKey, message, digest[:], signature)
+			assertSignature(t, chain, keyPair.PublicKey, keyPair.PrivateKey, message, digest[:], signature)
 		})
 	}
 }
 
-func assertSignature(t *testing.T, chain string, publicKey, message, digest, signature []byte) {
+func assertSignature(t *testing.T, chain string, publicKey, privateKey, message, digest, signature []byte) {
 	t.Helper()
 	switch chain {
-	case Bitcoin, XRP:
+	case Bitcoin, BitcoinCash, XRP, Ultima:
 		verifyDER(t, publicKey, digest, signature, chain)
 	case Ethereum:
 		if len(signature) != 65 {
@@ -278,11 +337,26 @@ func assertSignature(t *testing.T, chain string, publicKey, message, digest, sig
 		if !crypto.VerifySignature(publicKey, digest, signature[:64]) {
 			t.Fatalf("%s signature verification failed", chain)
 		}
-	case Solana, Sui, Aptos, TON:
+	case Algorand, Solana, Stellar, Sui, Aptos, TON:
 		if len(signature) != ed25519.SignatureSize {
 			t.Fatalf("%s signature length = %d", chain, len(signature))
 		}
 		if !ed25519.Verify(ed25519.PublicKey(publicKey), message, signature) {
+			t.Fatalf("%s signature verification failed", chain)
+		}
+	case Starknet:
+		if len(signature) != 64 {
+			t.Fatalf("%s signature length = %d", chain, len(signature))
+		}
+		privateKeyStruct, err := starknetPrivateKey(privateKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, err := privateKeyStruct.PublicKey.Verify(signature, digest, nil)
+		if err != nil {
+			t.Fatalf("%s signature verification: %v", chain, err)
+		}
+		if !ok {
 			t.Fatalf("%s signature verification failed", chain)
 		}
 	case Polkadot:
@@ -302,7 +376,7 @@ func assertSignature(t *testing.T, chain string, publicKey, message, digest, sig
 }
 
 func TestSecpChainsRejectNonDigestPayload(t *testing.T) {
-	for _, chain := range []string{Bitcoin, Ethereum, XRP, Cosmos, Tron} {
+	for _, chain := range []string{Bitcoin, BitcoinCash, Ethereum, XRP, Cosmos, Tron, Ultima, Starknet} {
 		keyPair, err := Generate(chain)
 		if err != nil {
 			t.Fatal(err)
@@ -330,5 +404,21 @@ func verifyDER(t *testing.T, publicKey, digest, signature []byte, chain string) 
 	}
 	if !ecdsa.Verify(key, digest, parsed.R, parsed.S) {
 		t.Fatalf("%s signature verification failed", chain)
+	}
+}
+
+func TestStarknetComputeAddressVector(t *testing.T) {
+	classHash, ok := new(big.Int).SetString("951442054899045155353616354734460058868858519055082696003992725251069061570", 10)
+	if !ok {
+		t.Fatal("invalid class hash vector")
+	}
+	expected, ok := new(big.Int).SetString("1357105550695717639826158786311415599375114169232402161465584707209611368775", 10)
+	if !ok {
+		t.Fatal("invalid address vector")
+	}
+
+	actual := starknetComputeAddress(classHash, big.NewInt(1111), []*big.Int{big.NewInt(21), big.NewInt(37)})
+	if actual.Cmp(expected) != 0 {
+		t.Fatalf("starknet address = %s, want %s", actual, expected)
 	}
 }

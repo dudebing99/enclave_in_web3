@@ -21,16 +21,21 @@ import (
 
 // Canonical chain names.
 const (
-	Bitcoin  = "bitcoin"
-	Ethereum = "ethereum"
-	Solana   = "solana"
-	XRP      = "xrp"
-	Sui      = "sui"
-	Aptos    = "aptos"
-	Polkadot = "polkadot"
-	Cosmos   = "cosmos" // Cosmos Hub / ATOM
-	TON      = "ton"
-	Tron     = "tron"
+	Algorand    = "algorand"
+	Bitcoin     = "bitcoin"
+	BitcoinCash = "bitcoincash"
+	Ethereum    = "ethereum"
+	Solana      = "solana"
+	XRP         = "xrp"
+	Sui         = "sui"
+	Aptos       = "aptos"
+	Polkadot    = "polkadot"
+	Cosmos      = "cosmos" // Cosmos Hub / ATOM
+	Starknet    = "starknet"
+	Stellar     = "stellar" // XLM
+	TON         = "ton"
+	Tron        = "tron"
+	Ultima      = "ultima"
 )
 
 // KeyPair is the result of key/address generation.
@@ -55,29 +60,42 @@ func (k *KeyPair) PrivateKeyHex() string { return hex.EncodeToString(k.PrivateKe
 func (k *KeyPair) PublicKeyHex() string { return hex.EncodeToString(k.PublicKey) }
 
 var aliases = map[string]string{
-	"bitcoin":  Bitcoin,
-	"btc":      Bitcoin,
-	"ethereum": Ethereum,
-	"eth":      Ethereum,
-	"solana":   Solana,
-	"sol":      Solana,
-	"xrp":      XRP,
-	"ripple":   XRP,
-	"sui":      Sui,
-	"aptos":    Aptos,
-	"apt":      Aptos,
-	"polkadot": Polkadot,
-	"polk":     Polkadot,
-	"dot":      Polkadot,
-	"cosmos":   Cosmos,
-	"atom":     Cosmos,
-	"ton":      TON,
-	"tron":     Tron,
-	"trx":      Tron,
+	"algorand":    Algorand,
+	"algo":        Algorand,
+	"bitcoin":     Bitcoin,
+	"btc":         Bitcoin,
+	"bitcoincash": BitcoinCash,
+	"bch":         BitcoinCash,
+	"ethereum":    Ethereum,
+	"eth":         Ethereum,
+	"solana":      Solana,
+	"sol":         Solana,
+	"xrp":         XRP,
+	"ripple":      XRP,
+	"sui":         Sui,
+	"aptos":       Aptos,
+	"apt":         Aptos,
+	"polkadot":    Polkadot,
+	"polk":        Polkadot,
+	"dot":         Polkadot,
+	"cosmos":      Cosmos,
+	"atom":        Cosmos,
+	"starknet":    Starknet,
+	"stark":       Starknet,
+	"strk":        Starknet,
+	"stellar":     Stellar,
+	"xlm":         Stellar,
+	"ton":         TON,
+	"tron":        Tron,
+	"trx":         Tron,
+	"ultima":      Ultima,
+	"uc":          Ultima,
+	"uchain":      Ultima,
 }
 
 var supported = []string{
-	Bitcoin, Ethereum, Solana, XRP, Sui, Aptos, Polkadot, Cosmos, TON, Tron,
+	Algorand, Bitcoin, BitcoinCash, Ethereum, Solana, XRP, Sui, Aptos,
+	Polkadot, Cosmos, Starknet, Stellar, TON, Tron, Ultima,
 }
 
 // Supported returns the canonical chain names in alphabetical order.
@@ -99,7 +117,7 @@ func Normalize(name string) (string, error) {
 
 func isSecp256k1(chain string) bool {
 	switch chain {
-	case Bitcoin, Ethereum, XRP, Cosmos, Tron:
+	case Bitcoin, BitcoinCash, Ethereum, XRP, Cosmos, Tron, Ultima:
 		return true
 	}
 	return false
@@ -107,7 +125,7 @@ func isSecp256k1(chain string) bool {
 
 func isEd25519(chain string) bool {
 	switch chain {
-	case Solana, Sui, Aptos, TON:
+	case Algorand, Solana, Stellar, Sui, Aptos, TON:
 		return true
 	}
 	return false
@@ -122,7 +140,7 @@ func RequiresDigest(chain string) bool {
 	if err != nil {
 		return false
 	}
-	return isSecp256k1(canonical)
+	return isSecp256k1(canonical) || canonical == Starknet
 }
 
 // Generate creates a new key pair for the given chain and derives its address.
@@ -177,6 +195,9 @@ func Generate(name string) (*KeyPair, error) {
 			PublicKey:  pair.Public(),
 			Address:    pair.SS58Address(0),
 		}, nil
+
+	case chain == Starknet:
+		return generateStarknet()
 	}
 
 	return nil, fmt.Errorf("unsupported chain %q", chain)
@@ -184,7 +205,8 @@ func Generate(name string) (*KeyPair, error) {
 
 // AddressFromPublicKey derives the chain address from a public key. Public
 // keys use the same encoding returned by Generate: compressed secp256k1
-// (33 bytes), ed25519 (32 bytes) or sr25519 (32 bytes).
+// (33 bytes), ed25519 (32 bytes), sr25519 (32 bytes) or the 32-byte Stark
+// public key x coordinate.
 func AddressFromPublicKey(name string, publicKey []byte) (string, error) {
 	chain, err := Normalize(name)
 	if err != nil {
@@ -221,6 +243,9 @@ func PublicKeyFromPrivateKey(name string, privateKey []byte) ([]byte, error) {
 			return nil, fmt.Errorf("invalid sr25519 private key: %w", err)
 		}
 		return pair.Public(), nil
+
+	case chain == Starknet:
+		return starknetPublicKeyFromPrivate(privateKey)
 	}
 
 	return nil, fmt.Errorf("unsupported chain %q", chain)
@@ -242,8 +267,8 @@ func AddressFromPrivateKey(name string, privateKey []byte) (string, error) {
 
 // Sign signs payload with the raw private key material of the given chain.
 //
-// secp256k1 chains (bitcoin, ethereum, xrp, cosmos and tron) require payload
-// to be a 32-byte digest. ed25519 and sr25519 chains sign payload as-is.
+// secp256k1 chains and Starknet require payload to be a 32-byte digest. ed25519
+// and sr25519 chains sign payload as-is.
 func Sign(name string, privateKey, payload []byte) ([]byte, error) {
 	chain, err := Normalize(name)
 	if err != nil {
@@ -257,6 +282,8 @@ func Sign(name string, privateKey, payload []byte) ([]byte, error) {
 		return signEd25519(privateKey, payload)
 	case chain == Polkadot:
 		return signSr25519(privateKey, payload)
+	case chain == Starknet:
+		return signStarknet(privateKey, payload)
 	}
 
 	return nil, fmt.Errorf("unsupported chain %q", chain)
@@ -264,8 +291,12 @@ func Sign(name string, privateKey, payload []byte) ([]byte, error) {
 
 func addressFor(chain string, publicKey []byte) (string, error) {
 	switch chain {
+	case Algorand:
+		return algorandAddress(publicKey)
 	case Bitcoin:
 		return bitcoinAddress(publicKey)
+	case BitcoinCash:
+		return bitcoinCashAddress(publicKey)
 	case Ethereum:
 		return ethereumAddress(publicKey)
 	case Solana:
@@ -280,10 +311,16 @@ func addressFor(chain string, publicKey []byte) (string, error) {
 		return polkadotAddress(publicKey)
 	case Cosmos:
 		return cosmosAddress(publicKey)
+	case Starknet:
+		return starknetAddress(publicKey)
+	case Stellar:
+		return stellarAddress(publicKey)
 	case TON:
 		return tonAddress(publicKey)
 	case Tron:
 		return tronAddress(publicKey)
+	case Ultima:
+		return ultimaAddress(publicKey)
 	}
 	return "", fmt.Errorf("unsupported chain %q", chain)
 }

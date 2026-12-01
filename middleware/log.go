@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"github.com/gin-gonic/gin"
 	"github.com/golang/glog"
-	"github.com/spf13/viper"
 	"io"
-	"strings"
 	"time"
 )
 
@@ -70,12 +68,12 @@ func LoggerToFile() gin.HandlerFunc {
 		//responseBodySize := c.Writer.Size()
 		responseBody := writer.b.String()
 
-		debug := viper.GetBool("gateway.debug")
-		if !debug {
-			if strings.Contains(reqUri, "/key/") {
-				responseBody = "******"
-			}
-		}
+		//debug := viper.GetBool("gateway.debug")
+		//if !debug {
+		//	if strings.Contains(reqUri, "/address/") {
+		//		responseBody = "******"
+		//	}
+		//}
 
 		// 日志格式
 		glog.Infof("| %s | %3d | %13v | %15s | %s | %s | %s -> %s\n",

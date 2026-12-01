@@ -34,8 +34,9 @@ func signSecp256k1(chain string, privateKey, digest []byte) ([]byte, error) {
 		// go-ethereum. V is the recovery id (0 or 1). Callers that need the
 		// 27/28 personal_sign or EIP-155 transaction form can adjust V.
 		return signature, nil
-	case Bitcoin, XRP:
-		// Bitcoin and XRP use DER encoded ECDSA signatures.
+	case Bitcoin, BitcoinCash, XRP, Ultima:
+		// Bitcoin, Bitcoin Cash, XRP and Ultima use DER encoded ECDSA
+		// signatures.
 		return derEncodeSignature(signature[:64])
 	case Cosmos:
 		// Cosmos SDK uses the raw 64-byte r || s form.
