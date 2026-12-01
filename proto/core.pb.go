@@ -253,11 +253,9 @@ type GenerateAddressReq struct {
 	// polkadot, cosmos (alias atom), ton, tron.
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
 	// Number of addresses to generate. Defaults to 1, capped at 100.
-	Number uint32 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
-	// Return the raw private key. Rejected in production (gateway.debug=false).
-	ShowPrivateKey bool `protobuf:"varint,3,opt,name=show_private_key,json=showPrivateKey,proto3" json:"show_private_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Number        uint32 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GenerateAddressReq) Reset() {
@@ -304,13 +302,6 @@ func (x *GenerateAddressReq) GetNumber() uint32 {
 	return 0
 }
 
-func (x *GenerateAddressReq) GetShowPrivateKey() bool {
-	if x != nil {
-		return x.ShowPrivateKey
-	}
-	return false
-}
-
 type Address struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	KeyId   string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
@@ -318,9 +309,7 @@ type Address struct {
 	Address string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
 	// Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
 	// or sr25519 public key (32 bytes), hex encoded.
-	PublicKey string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	// Raw private key hex. Only populated when show_private_key is true.
-	PrivateKey    string `protobuf:"bytes,5,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	PublicKey     string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -379,13 +368,6 @@ func (x *Address) GetAddress() string {
 func (x *Address) GetPublicKey() string {
 	if x != nil {
 		return x.PublicKey
-	}
-	return ""
-}
-
-func (x *Address) GetPrivateKey() string {
-	if x != nil {
-		return x.PrivateKey
 	}
 	return ""
 }
@@ -521,8 +503,6 @@ type SignRsp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
 	Signature     string                 `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
-	Chain         string                 `protobuf:"bytes,3,opt,name=chain,proto3" json:"chain,omitempty"`
-	Address       string                 `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -571,20 +551,6 @@ func (x *SignRsp) GetSignature() string {
 	return ""
 }
 
-func (x *SignRsp) GetChain() string {
-	if x != nil {
-		return x.Chain
-	}
-	return ""
-}
-
-func (x *SignRsp) GetAddress() string {
-	if x != nil {
-		return x.Address
-	}
-	return ""
-}
-
 var File_proto_core_proto protoreflect.FileDescriptor
 
 const file_proto_core_proto_rawDesc = "" +
@@ -599,19 +565,16 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x12\n" +
 	"\x04echo\x18\x02 \x01(\tR\x04echo\x12\x12\n" +
 	"\x04time\x18\x03 \x01(\tR\x04time\x12\x16\n" +
-	"\x06chains\x18\x04 \x03(\tR\x06chains\"l\n" +
+	"\x06chains\x18\x04 \x03(\tR\x06chains\"B\n" +
 	"\x12GenerateAddressReq\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\rR\x06number\x12(\n" +
-	"\x10show_private_key\x18\x03 \x01(\bR\x0eshowPrivateKey\"\x90\x01\n" +
+	"\x06number\x18\x02 \x01(\rR\x06number\"o\n" +
 	"\aAddress\x12\x15\n" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
 	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x18\n" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1d\n" +
 	"\n" +
-	"public_key\x18\x04 \x01(\tR\tpublicKey\x12\x1f\n" +
-	"\vprivate_key\x18\x05 \x01(\tR\n" +
-	"privateKey\"f\n" +
+	"public_key\x18\x04 \x01(\tR\tpublicKey\"f\n" +
 	"\x12GenerateAddressRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12,\n" +
 	"\taddresses\x18\x02 \x03(\v2\x0e.proto.AddressR\taddresses\"k\n" +
@@ -620,12 +583,10 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x1f\n" +
 	"\vprivate_key\x18\x03 \x01(\tR\n" +
 	"privateKey\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\tR\x04data\"{\n" +
+	"\x04data\x18\x04 \x01(\tR\x04data\"K\n" +
 	"\aSignRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\tR\tsignature\x12\x14\n" +
-	"\x05chain\x18\x03 \x01(\tR\x05chain\x12\x18\n" +
-	"\aaddress\x18\x04 \x01(\tR\aaddress*\xce\x01\n" +
+	"\tsignature\x18\x02 \x01(\tR\tsignature*\xce\x01\n" +
 	"\tErrorCode\x12\x11\n" +
 	"\rERROR_CODE_OK\x10\x00\x12\x16\n" +
 	"\x12ERROR_CODE_UNKNOWN\x10\x01\x12\x1d\n" +

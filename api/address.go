@@ -8,7 +8,6 @@ import (
 	"enclave_in_web3/utils"
 
 	"github.com/gin-gonic/gin"
-	"github.com/spf13/viper"
 )
 
 // AddressController exposes address generation.
@@ -44,12 +43,6 @@ func (controller *AddressController) generateAddress(c *gin.Context) {
 		request.Number = utils.MaxNumberInNewAddress
 	}
 
-	if request.GetShowPrivateKey() && !viper.GetBool("gateway.debug") {
-		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-			"invalid params: show_private_key should be FALSE in production env")
-		return
-	}
-
 	conn, err := dialKeeper()
 	if err != nil {
 		respondError(c, response, pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, "connect keeper: "+err.Error())
@@ -65,12 +58,6 @@ func (controller *AddressController) generateAddress(c *gin.Context) {
 	if err != nil {
 		respondError(c, response, pb.ErrorCode_ERROR_CODE_CALL_GRPC_ERROR, err.Error())
 		return
-	}
-
-	if !request.GetShowPrivateKey() {
-		for _, address := range grpcResponse.GetAddresses() {
-			address.PrivateKey = ""
-		}
 	}
 
 	respond(c, grpcResponse)

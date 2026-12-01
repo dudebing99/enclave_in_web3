@@ -45,8 +45,6 @@ message GenerateAddressReq {
   string chain = 1;
   // Number of addresses to generate. Defaults to 1, capped at 100.
   uint32 number = 2;
-  // Return the raw private key. Rejected in production (gateway.debug=false).
-  bool show_private_key = 3;
 }
 
 message Address {
@@ -56,8 +54,6 @@ message Address {
   // Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
   // or sr25519 public key (32 bytes), hex encoded.
   string public_key = 4;
-  // Raw private key hex. Only populated when show_private_key is true.
-  string private_key = 5;
 }
 
 message GenerateAddressRsp {
@@ -82,6 +78,4 @@ message SignReq {
 message SignRsp {
   Error error = 1;
   string signature = 2;
-  string chain = 3;
-  string address = 4;
 }

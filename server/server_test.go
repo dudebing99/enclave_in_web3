@@ -5,11 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"reflect"
+	"strings"
 	"testing"
 
 	"enclave_in_web3/chains"
 	"enclave_in_web3/key_manage"
 	pb "enclave_in_web3/proto"
+
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func newTestServer() *EnclaveServer {
@@ -41,9 +44,8 @@ func TestGenerateAddressAndSign(t *testing.T) {
 		chain := chain
 		t.Run(chain, func(t *testing.T) {
 			generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
-				Chain:          chain,
-				Number:         1,
-				ShowPrivateKey: false,
+				Chain:  chain,
+				Number: 1,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -61,9 +63,6 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			}
 			if address.GetAddress() == "" {
 				t.Fatal("empty address")
-			}
-			if address.GetPrivateKey() != "" {
-				t.Fatal("private key must not be returned unless requested")
 			}
 
 			message := []byte("enclave-in-web3")
@@ -86,13 +85,30 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			if signed.GetSignature() == "" {
 				t.Fatal("empty signature")
 			}
-			if signed.GetChain() != chain {
-				t.Fatalf("response chain = %q, want %q", signed.GetChain(), chain)
-			}
-			if signed.GetAddress() != address.GetAddress() {
-				t.Fatalf("response address = %q, want %q", signed.GetAddress(), address.GetAddress())
-			}
 		})
+	}
+}
+
+func TestGenerateAddressResponseOmitsPrivateKey(t *testing.T) {
+	s := newTestServer()
+
+	generated, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{Chain: chains.Ethereum})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := protojson.MarshalOptions{
+		EmitUnpopulated: true,
+		UseProtoNames:   true,
+	}.Marshal(generated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "private_key") {
+		t.Fatalf("generate response must not expose private keys: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"public_key"`) {
+		t.Fatalf("generate response should still expose public keys: %s", raw)
 	}
 }
 
@@ -115,9 +131,6 @@ func TestSignWithPrivateKey(t *testing.T) {
 	}
 	if signed.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
 		t.Fatalf("sign error: %v", signed.GetError())
-	}
-	if signed.GetAddress() != keyPair.Address {
-		t.Fatalf("sign address = %q, want %q", signed.GetAddress(), keyPair.Address)
 	}
 	if s.Keeper.Count() != 0 {
 		t.Fatalf("private-key signing should not store the key, keeper count = %d", s.Keeper.Count())

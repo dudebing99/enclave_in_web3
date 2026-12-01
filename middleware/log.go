@@ -68,13 +68,6 @@ func LoggerToFile() gin.HandlerFunc {
 		//responseBodySize := c.Writer.Size()
 		responseBody := writer.b.String()
 
-		//debug := viper.GetBool("gateway.debug")
-		//if !debug {
-		//	if strings.Contains(reqUri, "/address/") {
-		//		responseBody = "******"
-		//	}
-		//}
-
 		// 日志格式
 		glog.Infof("| %s | %3d | %13v | %15s | %s | %s | %s -> %s\n",
 			requestId, statusCode, latencyTime, clientIP, reqMethod, reqUri, string(requestBody), responseBody,

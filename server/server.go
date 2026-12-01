@@ -50,17 +50,11 @@ func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, err.Error())}, nil
 		}
 
-		privateKey := ""
-		if req.GetShowPrivateKey() {
-			privateKey = key.PrivateKey
-		}
-
 		addresses = append(addresses, &pb.Address{
-			KeyId:      key.KeyId,
-			Chain:      key.Chain,
-			Address:    key.Address,
-			PublicKey:  key.PublicKey,
-			PrivateKey: privateKey,
+			KeyId:     key.KeyId,
+			Chain:     key.Chain,
+			Address:   key.Address,
+			PublicKey: key.PublicKey,
 		})
 	}
 
@@ -74,7 +68,6 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 	var (
 		chainName  string
 		privateKey []byte
-		address    string
 	)
 
 	if req.GetPrivateKey() != "" {
@@ -88,10 +81,6 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 		privateKey, err = decodeHex(req.GetPrivateKey())
 		if err != nil {
 			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid private key: "+err.Error())}, nil
-		}
-		address, err = chains.AddressFromPrivateKey(chainName, privateKey)
-		if err != nil {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 		}
 	} else {
 		// Stored key signing: key id is required.
@@ -122,7 +111,6 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 		if err != nil {
 			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, "invalid stored private key")}, nil
 		}
-		address = key.Address
 	}
 
 	data := req.GetData()
@@ -144,8 +132,6 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 	return &pb.SignRsp{
 		Error:     okError(),
 		Signature: hex.EncodeToString(signature),
-		Chain:     chainName,
-		Address:   address,
 	}, nil
 }
 
