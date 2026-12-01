@@ -25,3 +25,9 @@ utils/version.go
 
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
+
+# local build/test caches
+.gocache/
+.gomodcache/
+.scratch/
+.scratch2/

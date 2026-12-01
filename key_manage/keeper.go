@@ -1,289 +1,106 @@
 package key_manage
 
 import (
-	"crypto/ecdsa"
-	"enclave_in_web3/utils"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/ethereum/go-ethereum/accounts/keystore"
-	"github.com/ethereum/go-ethereum/crypto"
-	hdwallet "github.com/miguelmota/go-ethereum-hdwallet"
-	"github.com/spf13/viper"
-	"sort"
-	"strings"
 	"sync"
 	"sync/atomic"
+
+	"enclave_in_web3/chains"
+	"enclave_in_web3/utils"
+
+	"github.com/spf13/viper"
 )
 
+// EnclaveManagedKey is a key held by the in-memory keeper.
 type EnclaveManagedKey struct {
-	KeyId         string
-	Address       string
-	PrivateKey    string
-	HdWalletIndex uint32
+	KeyId      string
+	Chain      string
+	Address    string
+	PublicKey  string
+	PrivateKey string // hex encoded raw private key material
 }
 
+// Keeper keeps private keys in memory only. There is deliberately no
+// persistence layer: shutting the keeper down discards every key.
 type Keeper struct {
 	// 私钥保管箱
-	keeper sync.Map
-	number uint32
-
-	seeds         []string
-	encryptionKey []byte
-
-	hdWalletIndex uint32
-	count         int
-	minSeedLen    int
-	maxSeedLen    int
-
-	mtx sync.Mutex
+	keeper  sync.Map
+	number  uint32
+	maxKeys uint32
 }
 
+// NewKeeper creates an empty in-memory keeper.
 func NewKeeper() *Keeper {
-	fromPathIndex := viper.GetUint32("keeper.seed.from-path-index")
-	count := viper.GetInt("keeper.seed.count")
-	minSeedLen := viper.GetInt("keeper.seed.min-seed-len")
-	maxSeedLen := viper.GetInt("keeper.seed.max-seed-len")
-
-	return &Keeper{
-		number: 0,
-
-		hdWalletIndex: fromPathIndex,
-		count:         count,
-		minSeedLen:    minSeedLen,
-		maxSeedLen:    maxSeedLen,
+	maxKeys := viper.GetUint32("keeper.max-private-keys")
+	if maxKeys == 0 || maxKeys > utils.MaxPrivateKeys {
+		maxKeys = utils.MaxPrivateKeys
 	}
+	return &Keeper{maxKeys: maxKeys}
 }
 
-func (k *Keeper) AddKey(enclaveManagedKey EnclaveManagedKey, ignoreExisted bool) error {
-	keyId := enclaveManagedKey.KeyId
-
-	// 设置存储私钥阈值，超过阈值不处理
-	if k.number >= utils.MaxPrivateKeys {
-		return errors.New("too much private keys")
+// AddKey stores a key. When ignoreExisted is true an already present key id is
+// treated as success.
+func (k *Keeper) AddKey(key EnclaveManagedKey, ignoreExisted bool) error {
+	if key.KeyId == "" {
+		return errors.New("key id is required")
 	}
 
-	// 是否已存在
-	if _, ok := k.keeper.Load(keyId); ok {
-		// 如果存在，是否接受忽略
+	if _, ok := k.keeper.Load(key.KeyId); ok {
 		if ignoreExisted {
 			return nil
-		} else {
-			return errors.New("private key referred to the key id exists")
 		}
+		return errors.New("private key referred to the key id exists")
 	}
 
-	k.keeper.Store(keyId, enclaveManagedKey)
+	if atomic.LoadUint32(&k.number) >= k.maxKeys {
+		return errors.New("too many private keys")
+	}
 
+	k.keeper.Store(key.KeyId, key)
 	atomic.AddUint32(&k.number, 1)
-
 	return nil
 }
 
-func (k *Keeper) Get(keyId string) (privateKey string, err error) {
-	if v, ok := k.keeper.Load(keyId); ok {
-		return v.(EnclaveManagedKey).PrivateKey, nil
+// Get returns a key by id.
+func (k *Keeper) Get(keyId string) (EnclaveManagedKey, error) {
+	if value, ok := k.keeper.Load(keyId); ok {
+		return value.(EnclaveManagedKey), nil
 	}
-
-	return "", fmt.Errorf("key id: %s not found", keyId)
+	return EnclaveManagedKey{}, fmt.Errorf("key id: %s not found", keyId)
 }
 
-func (k *Keeper) GenerateKey() (EnclaveManagedKey, error) {
-	privateKey, err := crypto.GenerateKey()
+// Generate creates and stores a new key for the given chain.
+func (k *Keeper) Generate(chain string) (EnclaveManagedKey, error) {
+	keyPair, err := chains.Generate(chain)
 	if err != nil {
 		return EnclaveManagedKey{}, err
 	}
 
-	uuid := utils.GenerateUUID()
-
-	key := &keystore.Key{
-		Id:         uuid,
-		Address:    crypto.PubkeyToAddress(privateKey.PublicKey),
-		PrivateKey: privateKey,
+	key := EnclaveManagedKey{
+		KeyId:      utils.GenerateKeyId(),
+		Chain:      keyPair.Chain,
+		Address:    keyPair.Address,
+		PublicKey:  keyPair.PublicKeyHex(),
+		PrivateKey: keyPair.PrivateKeyHex(),
 	}
-
-	enclaveManagedKey := EnclaveManagedKey{
-		KeyId:      key.Id.String(),
-		Address:    key.Address.Hex(),
-		PrivateKey: hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
-	}
-
-	return enclaveManagedKey, nil
-}
-
-func (k *Keeper) GenerateAddress(isHdWallet bool) (EnclaveManagedKey, error) {
-	var privateKey *ecdsa.PrivateKey
-
-	hdWalletIndex := uint32(0)
-
-	if isHdWallet {
-		if err := k.isReady(); err != nil {
-			return EnclaveManagedKey{}, err
-		}
-
-		wallet, err := hdwallet.NewFromSeed(k.encryptionKey)
-		if err != nil {
-			return EnclaveManagedKey{}, err
-		}
-
-		hdWalletIndex = atomic.AddUint32(&k.hdWalletIndex, 1) - 1
-
-		path := fmt.Sprintf("%s%d", utils.HdPathPrefix, hdWalletIndex)
-		derivationPath := hdwallet.MustParseDerivationPath(path)
-
-		account, err := wallet.Derive(derivationPath, false)
-		if err != nil {
-			return EnclaveManagedKey{}, err
-		}
-
-		privateKey, err = wallet.PrivateKey(account)
-		if err != nil {
-			return EnclaveManagedKey{}, err
-		}
-	} else {
-		var err error
-		privateKey, err = crypto.GenerateKey()
-		if err != nil {
-			return EnclaveManagedKey{}, err
-		}
-	}
-
-	uuid := utils.GenerateUUID()
-
-	key := &keystore.Key{
-		Id:         uuid,
-		Address:    crypto.PubkeyToAddress(privateKey.PublicKey),
-		PrivateKey: privateKey,
-	}
-
-	enclaveManagedKey := EnclaveManagedKey{
-		KeyId:         key.Id.String(),
-		Address:       key.Address.Hex(),
-		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
-		HdWalletIndex: hdWalletIndex,
-	}
-
-	return enclaveManagedKey, nil
-}
-
-func (k *Keeper) GenerateHdWalletAddressWithIndex(hdWalletIndex uint32) (EnclaveManagedKey, error) {
-	if err := k.isReady(); err != nil {
+	if err := k.AddKey(key, false); err != nil {
 		return EnclaveManagedKey{}, err
 	}
-
-	wallet, err := hdwallet.NewFromSeed(k.encryptionKey)
-	if err != nil {
-		return EnclaveManagedKey{}, err
-	}
-
-	path := fmt.Sprintf("%s%d", utils.HdPathPrefix, hdWalletIndex)
-	derivationPath := hdwallet.MustParseDerivationPath(path)
-
-	account, err := wallet.Derive(derivationPath, false)
-	if err != nil {
-		return EnclaveManagedKey{}, err
-	}
-
-	privateKey, err := wallet.PrivateKey(account)
-	if err != nil {
-		return EnclaveManagedKey{}, err
-	}
-
-	uuid := utils.GenerateUUID()
-
-	key := &keystore.Key{
-		Id:         uuid,
-		Address:    crypto.PubkeyToAddress(privateKey.PublicKey),
-		PrivateKey: privateKey,
-	}
-
-	enclaveManagedKey := EnclaveManagedKey{
-		KeyId:         key.Id.String(),
-		Address:       key.Address.Hex(),
-		PrivateKey:    hex.EncodeToString(crypto.FromECDSA(key.PrivateKey)),
-		HdWalletIndex: hdWalletIndex,
-	}
-
-	return enclaveManagedKey, nil
+	return key, nil
 }
 
-func (k *Keeper) isReady() (err error) {
-	if len(k.encryptionKey) == 0 {
-		err = fmt.Errorf("encryption seeds absent, expected %d, got %d", k.count, len(k.seeds))
-		return
+// Sign signs payload with a stored key.
+func (k *Keeper) Sign(key EnclaveManagedKey, payload []byte) ([]byte, error) {
+	privateKey, err := hex.DecodeString(key.PrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("decode private key: %w", err)
 	}
-
-	return
+	return chains.Sign(key.Chain, privateKey, payload)
 }
 
-func (k *Keeper) SetEncryptionSeed(seed string) error {
-	k.mtx.Lock()
-	defer k.mtx.Unlock()
-
-	if len(k.seeds) >= k.count {
-		return errors.New("seeds is exceeded")
-	}
-
-	if len(seed) > k.maxSeedLen || len(seed) < k.minSeedLen {
-		return fmt.Errorf("key's length should between %d and %d", k.minSeedLen, k.maxSeedLen)
-	}
-
-	k.seeds = append(k.seeds, seed)
-
-	// 生成加密 key
-	if len(k.seeds) == k.count {
-		// 对种子排序，设置种子不需要关注顺序
-		sort.Slice(k.seeds, func(i, j int) bool {
-			return strings.Compare(k.seeds[i], k.seeds[j]) >= 0
-		})
-
-		seedsStr := ""
-		for i := 0; i < len(k.seeds); i++ {
-			seedsStr += k.seeds[i]
-		}
-
-		k.encryptionKey = utils.GenerateSHA256(seedsStr)
-		//fmt.Println("encryption key: ", hex.EncodeToString(encryptionKey))
-	}
-
-	return nil
-}
-
-func (k *Keeper) EncryptPrivateKey(privateKey string) (hexedEncrypted string, err error) {
-	err = k.isReady()
-	if err != nil {
-		return
-	}
-
-	encrypted, err := AesEncrypt([]byte(privateKey), k.encryptionKey)
-	if err != nil {
-		return
-	}
-	hexedEncrypted = hex.EncodeToString(encrypted)
-
-	//fmt.Println("encrypted: ", hexedEncrypted)
-
-	return
-}
-
-func (k *Keeper) DecryptPrivateKey(hexedEncrypted string) (decrypted string, err error) {
-	err = k.isReady()
-	if err != nil {
-		return
-	}
-
-	encrypted, err := hex.DecodeString(hexedEncrypted)
-	if err != nil {
-		return
-	}
-
-	decryptedBytes, err := AesDecrypt(encrypted, k.encryptionKey)
-	if err != nil {
-		return
-	}
-
-	decrypted = string(decryptedBytes)
-	//fmt.Println("decrypted: ", decrypted)
-
-	return
+// Count returns the number of keys currently held in memory.
+func (k *Keeper) Count() uint32 {
+	return atomic.LoadUint32(&k.number)
 }

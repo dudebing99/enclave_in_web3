@@ -23,7 +23,6 @@ jobs:
 
     - name: Build
       run: |
-        bash ./version.sh && \
         go build -o bin/enclave-client ./cmd/client/main.go && \
         go build -o bin/enclave-keeper ./cmd/keeper/main.go
 

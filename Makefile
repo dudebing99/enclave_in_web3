@@ -23,5 +23,5 @@ clean:
 	@rm -rf bin/
 
 go-deps:
-	@mkdir -p bin && sh version.sh
+	@mkdir -p bin
 	@cp -r conf bin/

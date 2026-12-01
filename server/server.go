@@ -2,354 +2,164 @@ package server
 
 import (
 	"context"
-	"enclave_in_web3/key_manage"
-	pb "enclave_in_web3/proto"
 	"encoding/hex"
 	"fmt"
 	"log"
 	"strings"
 	"time"
+
+	"enclave_in_web3/chains"
+	"enclave_in_web3/key_manage"
+	pb "enclave_in_web3/proto"
+	"enclave_in_web3/utils"
 )
 
+// EnclaveServer implements the keeper gRPC service.
 type EnclaveServer struct {
 	pb.UnimplementedEnclaveServiceServer
 	Keeper *key_manage.Keeper
 }
 
-func (s *EnclaveServer) Test(ctx context.Context, req *pb.TestKeeperReq) (*pb.TestKeeperRsp, error) {
-	echo := req.Echo
-
-	return &pb.TestKeeperRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
-		Echo: echo,
-		Time: time.Now().Format("2006-01-02 15:04:05"),
-	}, nil
-}
-
-func (s *EnclaveServer) SetEncryptionSeed(ctx context.Context, req *pb.SetEncryptionSeedReq) (*pb.SetEncryptionSeedRsp, error) {
-	seed := req.EncryptionSeed
-
-	err := s.Keeper.SetEncryptionSeed(seed)
-	if err != nil {
-		log.Println("set encryption seed error: ", err)
-
-		return &pb.SetEncryptionSeedRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("set encryption seed error: ", err),
-			},
-		}, nil
-	}
-
-	return &pb.SetEncryptionSeedRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
-	}, nil
-}
-
-func (s *EnclaveServer) GenerateKey(ctx context.Context, req *pb.GenerateKeyReq) (*pb.GenerateKeyRsp, error) {
-	showPrivateKey := req.ShowPrivateKey
-	keyId := req.KeyId
-
-	enclaveManagedKey, err := s.Keeper.GenerateKey()
-	if err != nil {
-		log.Println("generate key error: ", err)
-
-		return &pb.GenerateKeyRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("generate key error: ", err),
-			},
-		}, nil
-	}
-
-	if len(keyId) != 0 {
-		enclaveManagedKey.KeyId = keyId
-	}
-
-	// 添加私钥
-	err = s.Keeper.AddKey(enclaveManagedKey, false)
-	if err != nil {
-		log.Println("add key error: ", err)
-
-		return &pb.GenerateKeyRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("add key error: ", err),
-			},
-		}, nil
-	}
-
-	privateKey := ""
-	if showPrivateKey {
-		privateKey = enclaveManagedKey.PrivateKey
-	}
-
-	return &pb.GenerateKeyRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
-		KeyId:      enclaveManagedKey.KeyId,
-		Address:    enclaveManagedKey.Address,
-		PrivateKey: privateKey,
-	}, nil
-}
-
-func (s *EnclaveServer) AddKey(ctx context.Context, req *pb.AddKeyReq) (*pb.AddKeyRsp, error) {
-	keyId := req.KeyId
-	address := req.Address
-	privateKey := req.PrivateKey
-
-	err := key_manage.Validate(privateKey, address)
-	if err != nil {
-		log.Println("validate error: ", err)
-
-		return &pb.AddKeyRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("validate error: ", err),
-			},
-		}, nil
-	}
-
-	// 添加私钥
-	enclaveManagedKey := key_manage.EnclaveManagedKey{
-		KeyId:      keyId,
-		Address:    address,
-		PrivateKey: privateKey,
-	}
-	err = s.Keeper.AddKey(enclaveManagedKey, false)
-	if err != nil {
-		log.Println("add key error: ", err)
-
-		return &pb.AddKeyRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("add key error: ", err),
-			},
-		}, nil
-	}
-
-	return &pb.AddKeyRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
+func (s *EnclaveServer) Health(ctx context.Context, req *pb.HealthReq) (*pb.HealthRsp, error) {
+	return &pb.HealthRsp{
+		Error:  okError(),
+		Echo:   req.GetEcho(),
+		Time:   time.Now().Format("2006-01-02 15:04:05"),
+		Chains: chains.Supported(),
 	}, nil
 }
 
 func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
-	number := req.Number
-	isEphemeral := req.IsEphemeral
-	isHdWallet := req.IsHdWallet
-	addresses := make([]*pb.Address, 0)
+	chain, err := chains.Normalize(req.GetChain())
+	if err != nil {
+		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
 
-	for i := 0; i < int(number); i++ {
-		enclaveManagedKey, err := s.Keeper.GenerateAddress(isHdWallet)
+	number := req.GetNumber()
+	if number == 0 {
+		number = 1
+	} else if number > utils.MaxNumberInNewAddress {
+		number = utils.MaxNumberInNewAddress
+	}
+
+	addresses := make([]*pb.Address, 0, number)
+	for i := uint32(0); i < number; i++ {
+		key, err := s.Keeper.Generate(chain)
 		if err != nil {
 			log.Println("generate address error: ", err)
-
-			return &pb.GenerateAddressRsp{
-				Error: &pb.Error{
-					Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-					Msg:  fmt.Sprint("generate address error: ", err),
-				},
-			}, nil
+			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, err.Error())}, nil
 		}
 
-		// 非瞬时情形下，在 Keeper 中添加私钥
-		if !isEphemeral {
-			err := s.Keeper.AddKey(enclaveManagedKey, false)
-			if err != nil {
-				log.Println("add key error: ", err)
-
-				return &pb.GenerateAddressRsp{
-					Error: &pb.Error{
-						Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-						Msg:  fmt.Sprint("add key error: ", err),
-					},
-				}, nil
-			}
-		}
-
-		encryptedKey, err := s.Keeper.EncryptPrivateKey(enclaveManagedKey.PrivateKey)
-		if err != nil {
-			log.Println("encrypt key error: ", err)
-
-			return &pb.GenerateAddressRsp{
-				Error: &pb.Error{
-					Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-					Msg:  fmt.Sprint("encrypt key error: ", err),
-				},
-			}, nil
+		privateKey := ""
+		if req.GetShowPrivateKey() {
+			privateKey = key.PrivateKey
 		}
 
 		addresses = append(addresses, &pb.Address{
-			KeyId:         enclaveManagedKey.KeyId,
-			Address:       enclaveManagedKey.Address,
-			PrivateKey:    encryptedKey,
-			HdWalletIndex: enclaveManagedKey.HdWalletIndex,
+			KeyId:      key.KeyId,
+			Chain:      key.Chain,
+			Address:    key.Address,
+			PublicKey:  key.PublicKey,
+			PrivateKey: privateKey,
 		})
 	}
 
 	return &pb.GenerateAddressRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
+		Error:     okError(),
 		Addresses: addresses,
 	}, nil
 }
 
-func (s *EnclaveServer) AddAddress(ctx context.Context, req *pb.AddAddressReq) (*pb.AddAddressRsp, error) {
-	keyId := req.KeyId
-	address := req.Address
-	encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
-	hdWalletIndex := req.HdWalletIndex
-
-	// 需要先解密
-	privateKey, err := s.Keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
-	if err != nil {
-		log.Println("decrypt private key error: ", err)
-
-		return &pb.AddAddressRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("decrypt private key error: ", err),
-			},
-		}, nil
-	}
-
-	err = key_manage.Validate(privateKey, address)
-	if err != nil {
-		log.Println("validate error: ", err)
-
-		return &pb.AddAddressRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("validate error: ", err),
-			},
-		}, nil
-	}
-
-	// 添加私钥
-	enclaveManagedKey := key_manage.EnclaveManagedKey{
-		KeyId:         keyId,
-		Address:       address,
-		PrivateKey:    privateKey,
-		HdWalletIndex: hdWalletIndex,
-	}
-	err = s.Keeper.AddKey(enclaveManagedKey, true)
-	if err != nil {
-		log.Println("add key error: ", err)
-
-		return &pb.AddAddressRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("add key error: ", err),
-			},
-		}, nil
-	}
-
-	return &pb.AddAddressRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
-	}, nil
-}
-
 func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp, error) {
-	keyId := req.KeyId
-	hdWalletIndex := req.HdWalletIndex
-	encodedEncryptedPrivateKey := req.PrivateKey // 加密后的私钥
-	hash := req.Hash
+	var (
+		chainName  string
+		privateKey []byte
+		address    string
+	)
 
-	privateKey := ""
-	var err error
-	/*
-		① 提供了加密的私钥，用私钥
-		② 未提供加密的私钥
-			a) 提供了 KeyId，查找 KeyId 对应的私钥
-			b) 未提供 KeyId，根据 HdWalletIndex 去生成私钥
-	*/
-	if len(encodedEncryptedPrivateKey) != 0 {
-		privateKey, err = s.Keeper.DecryptPrivateKey(encodedEncryptedPrivateKey)
+	if req.GetPrivateKey() != "" {
+		// Private-key signing: the caller supplies the raw private key.
+		canonical, err := chains.Normalize(req.GetChain())
 		if err != nil {
-			log.Println("decrypt private key error: ", err)
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+		}
+		chainName = canonical
 
-			return &pb.SignRsp{
-				Error: &pb.Error{
-					Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-					Msg:  fmt.Sprint("decrypt private key error: ", err),
-				},
-			}, nil
+		privateKey, err = decodeHex(req.GetPrivateKey())
+		if err != nil {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid private key: "+err.Error())}, nil
+		}
+		address, err = chains.AddressFromPrivateKey(chainName, privateKey)
+		if err != nil {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 		}
 	} else {
-		if len(keyId) != 0 {
-			privateKey, err = s.Keeper.Get(keyId)
-			if err != nil {
-				log.Println("get key error: ", err)
-
-				return &pb.SignRsp{
-					Error: &pb.Error{
-						Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-						Msg:  err.Error(),
-					},
-				}, nil
-			}
-		} else {
-			enclaveManagedKey, err := s.Keeper.GenerateHdWalletAddressWithIndex(hdWalletIndex)
-			if err != nil {
-				log.Println("generate address error: ", err)
-
-				return &pb.SignRsp{
-					Error: &pb.Error{
-						Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-						Msg:  fmt.Sprint("generate address: ", err),
-					},
-				}, nil
-			}
-
-			privateKey = enclaveManagedKey.PrivateKey
+		// Stored key signing: key id is required.
+		if req.GetKeyId() == "" {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "key_id or private_key is required")}, nil
 		}
+
+		key, err := s.Keeper.Get(req.GetKeyId())
+		if err != nil {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
+		}
+		chainName = key.Chain
+
+		if req.GetChain() != "" {
+			canonical, err := chains.Normalize(req.GetChain())
+			if err != nil {
+				return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+			}
+			if canonical != key.Chain {
+				return &pb.SignRsp{
+					Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+						fmt.Sprintf("key_id %s belongs to chain %s, not %s", key.KeyId, key.Chain, canonical)),
+				}, nil
+			}
+		}
+
+		privateKey, err = decodeHex(key.PrivateKey)
+		if err != nil {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, "invalid stored private key")}, nil
+		}
+		address = key.Address
 	}
 
-	hash = strings.TrimPrefix(hash, "0x")
-	decodedHash, err := hex.DecodeString(hash)
-	if err != nil {
-		log.Println("decode message error: ", err)
-
-		return &pb.SignRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("decode message error: ", err),
-			},
-		}, nil
+	data := req.GetData()
+	if data == "" {
+		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "data is required")}, nil
 	}
-	signature, err := key_manage.Sign(privateKey, decodedHash)
-	if err != nil {
-		log.Println("sign message error: ", err)
 
-		return &pb.SignRsp{
-			Error: &pb.Error{
-				Code: pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR,
-				Msg:  fmt.Sprint("sign message error: ", err),
-			},
-		}, nil
+	payload, err := decodeHex(data)
+	if err != nil {
+		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid data: "+err.Error())}, nil
+	}
+
+	signature, err := chains.Sign(chainName, privateKey, payload)
+	if err != nil {
+		log.Println("sign error: ", err)
+		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
 	return &pb.SignRsp{
-		Error: &pb.Error{
-			Code: pb.ErrorCode_ERROR_CODE_OK,
-			Msg:  "ok",
-		},
-		Signature: signature,
+		Error:     okError(),
+		Signature: hex.EncodeToString(signature),
+		Chain:     chainName,
+		Address:   address,
 	}, nil
+}
+
+func okError() *pb.Error {
+	return &pb.Error{Code: pb.ErrorCode_ERROR_CODE_OK, Msg: "ok"}
+}
+
+func errorOf(code pb.ErrorCode, msg string) *pb.Error {
+	return &pb.Error{Code: code, Msg: msg}
+}
+
+func decodeHex(value string) ([]byte, error) {
+	value = strings.TrimSpace(value)
+	value = strings.TrimPrefix(value, "0x")
+	value = strings.TrimPrefix(value, "0X")
+	return hex.DecodeString(value)
 }

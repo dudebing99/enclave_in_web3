@@ -19,25 +19,20 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EnclaveService_Test_FullMethodName              = "/proto.EnclaveService/Test"
-	EnclaveService_SetEncryptionSeed_FullMethodName = "/proto.EnclaveService/SetEncryptionSeed"
-	EnclaveService_GenerateKey_FullMethodName       = "/proto.EnclaveService/GenerateKey"
-	EnclaveService_AddKey_FullMethodName            = "/proto.EnclaveService/AddKey"
-	EnclaveService_GenerateAddress_FullMethodName   = "/proto.EnclaveService/GenerateAddress"
-	EnclaveService_AddAddress_FullMethodName        = "/proto.EnclaveService/AddAddress"
-	EnclaveService_Sign_FullMethodName              = "/proto.EnclaveService/Sign"
+	EnclaveService_Health_FullMethodName          = "/proto.EnclaveService/Health"
+	EnclaveService_GenerateAddress_FullMethodName = "/proto.EnclaveService/GenerateAddress"
+	EnclaveService_Sign_FullMethodName            = "/proto.EnclaveService/Sign"
 )
 
 // EnclaveServiceClient is the client API for EnclaveService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// EnclaveService exposes the two core keeper functions: address generation
+// and signing. Chain specific encodings are documented in README.md.
 type EnclaveServiceClient interface {
-	Test(ctx context.Context, in *TestKeeperReq, opts ...grpc.CallOption) (*TestKeeperRsp, error)
-	SetEncryptionSeed(ctx context.Context, in *SetEncryptionSeedReq, opts ...grpc.CallOption) (*SetEncryptionSeedRsp, error)
-	GenerateKey(ctx context.Context, in *GenerateKeyReq, opts ...grpc.CallOption) (*GenerateKeyRsp, error)
-	AddKey(ctx context.Context, in *AddKeyReq, opts ...grpc.CallOption) (*AddKeyRsp, error)
+	Health(ctx context.Context, in *HealthReq, opts ...grpc.CallOption) (*HealthRsp, error)
 	GenerateAddress(ctx context.Context, in *GenerateAddressReq, opts ...grpc.CallOption) (*GenerateAddressRsp, error)
-	AddAddress(ctx context.Context, in *AddAddressReq, opts ...grpc.CallOption) (*AddAddressRsp, error)
 	Sign(ctx context.Context, in *SignReq, opts ...grpc.CallOption) (*SignRsp, error)
 }
 
@@ -49,40 +44,10 @@ func NewEnclaveServiceClient(cc grpc.ClientConnInterface) EnclaveServiceClient {
 	return &enclaveServiceClient{cc}
 }
 
-func (c *enclaveServiceClient) Test(ctx context.Context, in *TestKeeperReq, opts ...grpc.CallOption) (*TestKeeperRsp, error) {
+func (c *enclaveServiceClient) Health(ctx context.Context, in *HealthReq, opts ...grpc.CallOption) (*HealthRsp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(TestKeeperRsp)
-	err := c.cc.Invoke(ctx, EnclaveService_Test_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *enclaveServiceClient) SetEncryptionSeed(ctx context.Context, in *SetEncryptionSeedReq, opts ...grpc.CallOption) (*SetEncryptionSeedRsp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(SetEncryptionSeedRsp)
-	err := c.cc.Invoke(ctx, EnclaveService_SetEncryptionSeed_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *enclaveServiceClient) GenerateKey(ctx context.Context, in *GenerateKeyReq, opts ...grpc.CallOption) (*GenerateKeyRsp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GenerateKeyRsp)
-	err := c.cc.Invoke(ctx, EnclaveService_GenerateKey_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *enclaveServiceClient) AddKey(ctx context.Context, in *AddKeyReq, opts ...grpc.CallOption) (*AddKeyRsp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(AddKeyRsp)
-	err := c.cc.Invoke(ctx, EnclaveService_AddKey_FullMethodName, in, out, cOpts...)
+	out := new(HealthRsp)
+	err := c.cc.Invoke(ctx, EnclaveService_Health_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -93,16 +58,6 @@ func (c *enclaveServiceClient) GenerateAddress(ctx context.Context, in *Generate
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GenerateAddressRsp)
 	err := c.cc.Invoke(ctx, EnclaveService_GenerateAddress_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *enclaveServiceClient) AddAddress(ctx context.Context, in *AddAddressReq, opts ...grpc.CallOption) (*AddAddressRsp, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(AddAddressRsp)
-	err := c.cc.Invoke(ctx, EnclaveService_AddAddress_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -122,13 +77,12 @@ func (c *enclaveServiceClient) Sign(ctx context.Context, in *SignReq, opts ...gr
 // EnclaveServiceServer is the server API for EnclaveService service.
 // All implementations must embed UnimplementedEnclaveServiceServer
 // for forward compatibility.
+//
+// EnclaveService exposes the two core keeper functions: address generation
+// and signing. Chain specific encodings are documented in README.md.
 type EnclaveServiceServer interface {
-	Test(context.Context, *TestKeeperReq) (*TestKeeperRsp, error)
-	SetEncryptionSeed(context.Context, *SetEncryptionSeedReq) (*SetEncryptionSeedRsp, error)
-	GenerateKey(context.Context, *GenerateKeyReq) (*GenerateKeyRsp, error)
-	AddKey(context.Context, *AddKeyReq) (*AddKeyRsp, error)
+	Health(context.Context, *HealthReq) (*HealthRsp, error)
 	GenerateAddress(context.Context, *GenerateAddressReq) (*GenerateAddressRsp, error)
-	AddAddress(context.Context, *AddAddressReq) (*AddAddressRsp, error)
 	Sign(context.Context, *SignReq) (*SignRsp, error)
 	mustEmbedUnimplementedEnclaveServiceServer()
 }
@@ -140,23 +94,11 @@ type EnclaveServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedEnclaveServiceServer struct{}
 
-func (UnimplementedEnclaveServiceServer) Test(context.Context, *TestKeeperReq) (*TestKeeperRsp, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Test not implemented")
-}
-func (UnimplementedEnclaveServiceServer) SetEncryptionSeed(context.Context, *SetEncryptionSeedReq) (*SetEncryptionSeedRsp, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SetEncryptionSeed not implemented")
-}
-func (UnimplementedEnclaveServiceServer) GenerateKey(context.Context, *GenerateKeyReq) (*GenerateKeyRsp, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GenerateKey not implemented")
-}
-func (UnimplementedEnclaveServiceServer) AddKey(context.Context, *AddKeyReq) (*AddKeyRsp, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method AddKey not implemented")
+func (UnimplementedEnclaveServiceServer) Health(context.Context, *HealthReq) (*HealthRsp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Health not implemented")
 }
 func (UnimplementedEnclaveServiceServer) GenerateAddress(context.Context, *GenerateAddressReq) (*GenerateAddressRsp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GenerateAddress not implemented")
-}
-func (UnimplementedEnclaveServiceServer) AddAddress(context.Context, *AddAddressReq) (*AddAddressRsp, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method AddAddress not implemented")
 }
 func (UnimplementedEnclaveServiceServer) Sign(context.Context, *SignReq) (*SignRsp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Sign not implemented")
@@ -182,74 +124,20 @@ func RegisterEnclaveServiceServer(s grpc.ServiceRegistrar, srv EnclaveServiceSer
 	s.RegisterService(&EnclaveService_ServiceDesc, srv)
 }
 
-func _EnclaveService_Test_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(TestKeeperReq)
+func _EnclaveService_Health_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HealthReq)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(EnclaveServiceServer).Test(ctx, in)
+		return srv.(EnclaveServiceServer).Health(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: EnclaveService_Test_FullMethodName,
+		FullMethod: EnclaveService_Health_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EnclaveServiceServer).Test(ctx, req.(*TestKeeperReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _EnclaveService_SetEncryptionSeed_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SetEncryptionSeedReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(EnclaveServiceServer).SetEncryptionSeed(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: EnclaveService_SetEncryptionSeed_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EnclaveServiceServer).SetEncryptionSeed(ctx, req.(*SetEncryptionSeedReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _EnclaveService_GenerateKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GenerateKeyReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(EnclaveServiceServer).GenerateKey(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: EnclaveService_GenerateKey_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EnclaveServiceServer).GenerateKey(ctx, req.(*GenerateKeyReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _EnclaveService_AddKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(AddKeyReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(EnclaveServiceServer).AddKey(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: EnclaveService_AddKey_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EnclaveServiceServer).AddKey(ctx, req.(*AddKeyReq))
+		return srv.(EnclaveServiceServer).Health(ctx, req.(*HealthReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -268,24 +156,6 @@ func _EnclaveService_GenerateAddress_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EnclaveServiceServer).GenerateAddress(ctx, req.(*GenerateAddressReq))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _EnclaveService_AddAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(AddAddressReq)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(EnclaveServiceServer).AddAddress(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: EnclaveService_AddAddress_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EnclaveServiceServer).AddAddress(ctx, req.(*AddAddressReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -316,28 +186,12 @@ var EnclaveService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*EnclaveServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Test",
-			Handler:    _EnclaveService_Test_Handler,
-		},
-		{
-			MethodName: "SetEncryptionSeed",
-			Handler:    _EnclaveService_SetEncryptionSeed_Handler,
-		},
-		{
-			MethodName: "GenerateKey",
-			Handler:    _EnclaveService_GenerateKey_Handler,
-		},
-		{
-			MethodName: "AddKey",
-			Handler:    _EnclaveService_AddKey_Handler,
+			MethodName: "Health",
+			Handler:    _EnclaveService_Health_Handler,
 		},
 		{
 			MethodName: "GenerateAddress",
 			Handler:    _EnclaveService_GenerateAddress_Handler,
-		},
-		{
-			MethodName: "AddAddress",
-			Handler:    _EnclaveService_AddAddress_Handler,
 		},
 		{
 			MethodName: "Sign",

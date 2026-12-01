@@ -6,14 +6,13 @@ gateway:
     - "127.0.0.1"
     - "::1"
     - "192.168.0.1"
-  cid: 22
-  port: 1024
 
-persistence-rule:
-  persist-into: "leveldb"
-  enable-persistence: true
-
-data:
-  leveldb:
-    keystore:
-      db: 'keystore'
+transport:
+  # auto | tcp | vsock
+  # auto: tcp on macOS/Windows, vsock on Linux (Nitro Enclave)
+  mode: auto
+  # keeper gRPC address in TCP mode (host:port)
+  tcp-addr: "127.0.0.1:1024"
+  # enclave CID and vsock port in vsock mode
+  vsock-cid: 22
+  vsock-port: 1024

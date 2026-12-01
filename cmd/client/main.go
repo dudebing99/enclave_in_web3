@@ -1,37 +1,28 @@
 package main
 
 import (
-	"context"
-	"enclave_in_web3/config"
-	"enclave_in_web3/data"
-	"enclave_in_web3/frame"
-	"enclave_in_web3/middleware"
-	pb "enclave_in_web3/proto"
-	"enclave_in_web3/router"
-	"enclave_in_web3/utils"
-	"errors"
 	"fmt"
+
+	"enclave_in_web3/config"
+	"enclave_in_web3/middleware"
+	"enclave_in_web3/router"
+	"enclave_in_web3/transport"
+	"enclave_in_web3/utils"
+
 	"github.com/gin-gonic/gin"
 	"github.com/golang/glog"
-	"github.com/mdlayher/vsock"
 	"github.com/spf13/viper"
-	"google.golang.org/grpc"
-	"google.golang.org/protobuf/proto"
-	"net"
-	"time"
 )
 
 func main() {
 	defer glog.Flush()
 
 	fmt.Println("Starting gateway ...")
-	utils.PrintVersion()
 
-	frame.InitFramework()
-	defer frame.ReleaseFramework()
+	// 初始化配置文件
+	config.InitConfig()
 
-	err := loadKeystore()
-	utils.CheckError(err)
+	fmt.Printf("keeper transport: %s (%s)\n", transport.Mode(), transport.Endpoint())
 
 	// 初始化 web 服务器
 	debug := viper.GetBool("gateway.debug")
@@ -65,6 +56,7 @@ func main() {
 	router.Setup(r)
 
 	addr := viper.GetString("gateway.addr")
+	var err error
 	if len(addr) != 0 {
 		err = r.Run(addr)
 	} else {
@@ -72,71 +64,4 @@ func main() {
 	}
 
 	utils.CheckError(err)
-}
-
-func loadKeystore() error {
-	enablePersistence := viper.GetBool("persistence-rule.enable-persistence")
-	if !enablePersistence {
-		return nil
-	}
-
-	vsockConfig := config.GetVsockConfig()
-	cid, port := vsockConfig.Cid, vsockConfig.Port
-	dialer := func(ctx context.Context, addr string) (net.Conn, error) {
-		return vsock.Dial(cid, port, nil)
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancel()
-
-	cc, err := grpc.DialContext(
-		ctx,
-		"vsock",
-		grpc.WithContextDialer(dialer),
-		grpc.WithInsecure(),
-		grpc.WithBlock(),
-	)
-	defer cc.Close()
-
-	if err != nil {
-		return err
-	}
-
-	client := pb.NewEnclaveServiceClient(cc)
-
-	// 从持久化存储加载数据
-	target := "keystore"
-	db := data.MustGetLevelDB(target)
-	iter := db.NewIterator(nil, nil)
-	count := uint32(0)
-	debug := viper.GetBool("gateway.debug")
-	for iter.Next() {
-		k := iter.Key()
-		v := iter.Value()
-		count += 1
-
-		if debug {
-			glog.Infof("loading data, No.%d : %s -> %s\n", count, string(k), string(v))
-		}
-
-		address := &pb.Address{}
-		proto.Unmarshal(v, address)
-
-		response, err := client.AddKey(ctx, &pb.AddKeyReq{
-			KeyId:      address.KeyId,
-			Address:    address.Address,
-			PrivateKey: address.PrivateKey,
-		})
-		if err != nil {
-			return err
-		}
-
-		if response.Error.Code != pb.ErrorCode_ERROR_CODE_OK {
-			return errors.New(response.Error.Msg)
-		}
-
-		// 无需要处理响应
-	}
-
-	return nil
 }

@@ -31,7 +31,6 @@ const (
 	ErrorCode_ERROR_CODE_INVALID_PARAM   ErrorCode = 4
 	ErrorCode_ERROR_CODE_KEY_NOT_FOUND   ErrorCode = 5
 	ErrorCode_ERROR_CODE_CALL_GRPC_ERROR ErrorCode = 6
-	ErrorCode_ERROR_CODE_DB_ERROR        ErrorCode = 7
 )
 
 // Enum value maps for ErrorCode.
@@ -44,7 +43,6 @@ var (
 		4: "ERROR_CODE_INVALID_PARAM",
 		5: "ERROR_CODE_KEY_NOT_FOUND",
 		6: "ERROR_CODE_CALL_GRPC_ERROR",
-		7: "ERROR_CODE_DB_ERROR",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_OK":              0,
@@ -54,7 +52,6 @@ var (
 		"ERROR_CODE_INVALID_PARAM":   4,
 		"ERROR_CODE_KEY_NOT_FOUND":   5,
 		"ERROR_CODE_CALL_GRPC_ERROR": 6,
-		"ERROR_CODE_DB_ERROR":        7,
 	}
 )
 
@@ -137,27 +134,27 @@ func (x *Error) GetMsg() string {
 	return ""
 }
 
-type TestKeeperReq struct {
+type HealthReq struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Echo          string                 `protobuf:"bytes,1,opt,name=echo,proto3" json:"echo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TestKeeperReq) Reset() {
-	*x = TestKeeperReq{}
+func (x *HealthReq) Reset() {
+	*x = HealthReq{}
 	mi := &file_proto_core_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TestKeeperReq) String() string {
+func (x *HealthReq) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TestKeeperReq) ProtoMessage() {}
+func (*HealthReq) ProtoMessage() {}
 
-func (x *TestKeeperReq) ProtoReflect() protoreflect.Message {
+func (x *HealthReq) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_core_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -169,41 +166,43 @@ func (x *TestKeeperReq) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TestKeeperReq.ProtoReflect.Descriptor instead.
-func (*TestKeeperReq) Descriptor() ([]byte, []int) {
+// Deprecated: Use HealthReq.ProtoReflect.Descriptor instead.
+func (*HealthReq) Descriptor() ([]byte, []int) {
 	return file_proto_core_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TestKeeperReq) GetEcho() string {
+func (x *HealthReq) GetEcho() string {
 	if x != nil {
 		return x.Echo
 	}
 	return ""
 }
 
-type TestKeeperRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	Echo          string                 `protobuf:"bytes,2,opt,name=echo,proto3" json:"echo,omitempty"`
-	Time          string                 `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+type HealthRsp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	Echo  string                 `protobuf:"bytes,2,opt,name=echo,proto3" json:"echo,omitempty"`
+	Time  string                 `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+	// All chain names supported by this keeper, in alphabetical order.
+	Chains        []string `protobuf:"bytes,4,rep,name=chains,proto3" json:"chains,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TestKeeperRsp) Reset() {
-	*x = TestKeeperRsp{}
+func (x *HealthRsp) Reset() {
+	*x = HealthRsp{}
 	mi := &file_proto_core_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TestKeeperRsp) String() string {
+func (x *HealthRsp) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TestKeeperRsp) ProtoMessage() {}
+func (*HealthRsp) ProtoMessage() {}
 
-func (x *TestKeeperRsp) ProtoReflect() protoreflect.Message {
+func (x *HealthRsp) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_core_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -215,357 +214,55 @@ func (x *TestKeeperRsp) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TestKeeperRsp.ProtoReflect.Descriptor instead.
-func (*TestKeeperRsp) Descriptor() ([]byte, []int) {
+// Deprecated: Use HealthRsp.ProtoReflect.Descriptor instead.
+func (*HealthRsp) Descriptor() ([]byte, []int) {
 	return file_proto_core_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *TestKeeperRsp) GetError() *Error {
+func (x *HealthRsp) GetError() *Error {
 	if x != nil {
 		return x.Error
 	}
 	return nil
 }
 
-func (x *TestKeeperRsp) GetEcho() string {
+func (x *HealthRsp) GetEcho() string {
 	if x != nil {
 		return x.Echo
 	}
 	return ""
 }
 
-func (x *TestKeeperRsp) GetTime() string {
+func (x *HealthRsp) GetTime() string {
 	if x != nil {
 		return x.Time
 	}
 	return ""
 }
 
-type GenerateKeyReq struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ShowPrivateKey bool                   `protobuf:"varint,1,opt,name=show_private_key,json=showPrivateKey,proto3" json:"show_private_key,omitempty"`
-	KeyId          string                 `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *GenerateKeyReq) Reset() {
-	*x = GenerateKeyReq{}
-	mi := &file_proto_core_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GenerateKeyReq) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GenerateKeyReq) ProtoMessage() {}
-
-func (x *GenerateKeyReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[3]
+func (x *HealthRsp) GetChains() []string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GenerateKeyReq.ProtoReflect.Descriptor instead.
-func (*GenerateKeyReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *GenerateKeyReq) GetShowPrivateKey() bool {
-	if x != nil {
-		return x.ShowPrivateKey
-	}
-	return false
-}
-
-func (x *GenerateKeyReq) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
-}
-
-type GenerateKeyRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	KeyId         string                 `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Address       string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,4,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GenerateKeyRsp) Reset() {
-	*x = GenerateKeyRsp{}
-	mi := &file_proto_core_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GenerateKeyRsp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GenerateKeyRsp) ProtoMessage() {}
-
-func (x *GenerateKeyRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GenerateKeyRsp.ProtoReflect.Descriptor instead.
-func (*GenerateKeyRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *GenerateKeyRsp) GetError() *Error {
-	if x != nil {
-		return x.Error
-	}
-	return nil
-}
-
-func (x *GenerateKeyRsp) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
-}
-
-func (x *GenerateKeyRsp) GetAddress() string {
-	if x != nil {
-		return x.Address
-	}
-	return ""
-}
-
-func (x *GenerateKeyRsp) GetPrivateKey() string {
-	if x != nil {
-		return x.PrivateKey
-	}
-	return ""
-}
-
-type AddKeyReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddKeyReq) Reset() {
-	*x = AddKeyReq{}
-	mi := &file_proto_core_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddKeyReq) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddKeyReq) ProtoMessage() {}
-
-func (x *AddKeyReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddKeyReq.ProtoReflect.Descriptor instead.
-func (*AddKeyReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *AddKeyReq) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
-}
-
-func (x *AddKeyReq) GetAddress() string {
-	if x != nil {
-		return x.Address
-	}
-	return ""
-}
-
-func (x *AddKeyReq) GetPrivateKey() string {
-	if x != nil {
-		return x.PrivateKey
-	}
-	return ""
-}
-
-type AddKeyRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddKeyRsp) Reset() {
-	*x = AddKeyRsp{}
-	mi := &file_proto_core_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddKeyRsp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddKeyRsp) ProtoMessage() {}
-
-func (x *AddKeyRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddKeyRsp.ProtoReflect.Descriptor instead.
-func (*AddKeyRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *AddKeyRsp) GetError() *Error {
-	if x != nil {
-		return x.Error
-	}
-	return nil
-}
-
-type SetEncryptionSeedReq struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	EncryptionSeed string                 `protobuf:"bytes,1,opt,name=encryption_seed,json=encryptionSeed,proto3" json:"encryption_seed,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *SetEncryptionSeedReq) Reset() {
-	*x = SetEncryptionSeedReq{}
-	mi := &file_proto_core_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetEncryptionSeedReq) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetEncryptionSeedReq) ProtoMessage() {}
-
-func (x *SetEncryptionSeedReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetEncryptionSeedReq.ProtoReflect.Descriptor instead.
-func (*SetEncryptionSeedReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *SetEncryptionSeedReq) GetEncryptionSeed() string {
-	if x != nil {
-		return x.EncryptionSeed
-	}
-	return ""
-}
-
-type SetEncryptionSeedRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetEncryptionSeedRsp) Reset() {
-	*x = SetEncryptionSeedRsp{}
-	mi := &file_proto_core_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetEncryptionSeedRsp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetEncryptionSeedRsp) ProtoMessage() {}
-
-func (x *SetEncryptionSeedRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetEncryptionSeedRsp.ProtoReflect.Descriptor instead.
-func (*SetEncryptionSeedRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *SetEncryptionSeedRsp) GetError() *Error {
-	if x != nil {
-		return x.Error
+		return x.Chains
 	}
 	return nil
 }
 
 type GenerateAddressReq struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ShowPrivateKey bool                   `protobuf:"varint,1,opt,name=show_private_key,json=showPrivateKey,proto3" json:"show_private_key,omitempty"`
-	Number         uint32                 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
-	IsEphemeral    bool                   `protobuf:"varint,3,opt,name=is_ephemeral,json=isEphemeral,proto3" json:"is_ephemeral,omitempty"`
-	IsHdWallet     bool                   `protobuf:"varint,4,opt,name=is_hd_wallet,json=isHdWallet,proto3" json:"is_hd_wallet,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Chain name or alias: bitcoin, ethereum, solana, xrp, sui, aptos,
+	// polkadot, cosmos (alias atom), ton, tron.
+	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	// Number of addresses to generate. Defaults to 1, capped at 100.
+	Number uint32 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	// Return the raw private key. Rejected in production (gateway.debug=false).
+	ShowPrivateKey bool `protobuf:"varint,3,opt,name=show_private_key,json=showPrivateKey,proto3" json:"show_private_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GenerateAddressReq) Reset() {
 	*x = GenerateAddressReq{}
-	mi := &file_proto_core_proto_msgTypes[9]
+	mi := &file_proto_core_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +274,7 @@ func (x *GenerateAddressReq) String() string {
 func (*GenerateAddressReq) ProtoMessage() {}
 
 func (x *GenerateAddressReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[9]
+	mi := &file_proto_core_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,14 +287,14 @@ func (x *GenerateAddressReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateAddressReq.ProtoReflect.Descriptor instead.
 func (*GenerateAddressReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{9}
+	return file_proto_core_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *GenerateAddressReq) GetShowPrivateKey() bool {
+func (x *GenerateAddressReq) GetChain() string {
 	if x != nil {
-		return x.ShowPrivateKey
+		return x.Chain
 	}
-	return false
+	return ""
 }
 
 func (x *GenerateAddressReq) GetNumber() uint32 {
@@ -607,33 +304,30 @@ func (x *GenerateAddressReq) GetNumber() uint32 {
 	return 0
 }
 
-func (x *GenerateAddressReq) GetIsEphemeral() bool {
+func (x *GenerateAddressReq) GetShowPrivateKey() bool {
 	if x != nil {
-		return x.IsEphemeral
-	}
-	return false
-}
-
-func (x *GenerateAddressReq) GetIsHdWallet() bool {
-	if x != nil {
-		return x.IsHdWallet
+		return x.ShowPrivateKey
 	}
 	return false
 }
 
 type Address struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	HdWalletIndex uint32                 `protobuf:"varint,4,opt,name=hd_wallet_index,json=hdWalletIndex,proto3" json:"hd_wallet_index,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	KeyId   string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	Chain   string                 `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
+	Address string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	// Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
+	// or sr25519 public key (32 bytes), hex encoded.
+	PublicKey string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// Raw private key hex. Only populated when show_private_key is true.
+	PrivateKey    string `protobuf:"bytes,5,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Address) Reset() {
 	*x = Address{}
-	mi := &file_proto_core_proto_msgTypes[10]
+	mi := &file_proto_core_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -645,7 +339,7 @@ func (x *Address) String() string {
 func (*Address) ProtoMessage() {}
 
 func (x *Address) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[10]
+	mi := &file_proto_core_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -658,12 +352,19 @@ func (x *Address) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Address.ProtoReflect.Descriptor instead.
 func (*Address) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{10}
+	return file_proto_core_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Address) GetKeyId() string {
 	if x != nil {
 		return x.KeyId
+	}
+	return ""
+}
+
+func (x *Address) GetChain() string {
+	if x != nil {
+		return x.Chain
 	}
 	return ""
 }
@@ -675,18 +376,18 @@ func (x *Address) GetAddress() string {
 	return ""
 }
 
+func (x *Address) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
 func (x *Address) GetPrivateKey() string {
 	if x != nil {
 		return x.PrivateKey
 	}
 	return ""
-}
-
-func (x *Address) GetHdWalletIndex() uint32 {
-	if x != nil {
-		return x.HdWalletIndex
-	}
-	return 0
 }
 
 type GenerateAddressRsp struct {
@@ -699,7 +400,7 @@ type GenerateAddressRsp struct {
 
 func (x *GenerateAddressRsp) Reset() {
 	*x = GenerateAddressRsp{}
-	mi := &file_proto_core_proto_msgTypes[11]
+	mi := &file_proto_core_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -711,7 +412,7 @@ func (x *GenerateAddressRsp) String() string {
 func (*GenerateAddressRsp) ProtoMessage() {}
 
 func (x *GenerateAddressRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[11]
+	mi := &file_proto_core_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -724,7 +425,7 @@ func (x *GenerateAddressRsp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateAddressRsp.ProtoReflect.Descriptor instead.
 func (*GenerateAddressRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{11}
+	return file_proto_core_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GenerateAddressRsp) GetError() *Error {
@@ -741,131 +442,26 @@ func (x *GenerateAddressRsp) GetAddresses() []*Address {
 	return nil
 }
 
-type AddAddressReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	HdWalletIndex uint32                 `protobuf:"varint,4,opt,name=hd_wallet_index,json=hdWalletIndex,proto3" json:"hd_wallet_index,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddAddressReq) Reset() {
-	*x = AddAddressReq{}
-	mi := &file_proto_core_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddAddressReq) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddAddressReq) ProtoMessage() {}
-
-func (x *AddAddressReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddAddressReq.ProtoReflect.Descriptor instead.
-func (*AddAddressReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *AddAddressReq) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
-}
-
-func (x *AddAddressReq) GetAddress() string {
-	if x != nil {
-		return x.Address
-	}
-	return ""
-}
-
-func (x *AddAddressReq) GetPrivateKey() string {
-	if x != nil {
-		return x.PrivateKey
-	}
-	return ""
-}
-
-func (x *AddAddressReq) GetHdWalletIndex() uint32 {
-	if x != nil {
-		return x.HdWalletIndex
-	}
-	return 0
-}
-
-type AddAddressRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddAddressRsp) Reset() {
-	*x = AddAddressRsp{}
-	mi := &file_proto_core_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddAddressRsp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddAddressRsp) ProtoMessage() {}
-
-func (x *AddAddressRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddAddressRsp.ProtoReflect.Descriptor instead.
-func (*AddAddressRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *AddAddressRsp) GetError() *Error {
-	if x != nil {
-		return x.Error
-	}
-	return nil
-}
-
 type SignReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	KeyId         string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	HdWalletIndex uint32                 `protobuf:"varint,2,opt,name=hd_wallet_index,json=hdWalletIndex,proto3" json:"hd_wallet_index,omitempty"`
-	PrivateKey    string                 `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	Hash          string                 `protobuf:"bytes,4,opt,name=hash,proto3" json:"hash,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Chain name or alias. Optional when key_id is used and the key is already
+	// stored in the keeper.
+	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	// Key id returned by GenerateAddress.
+	KeyId string `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	// Optional raw private key hex for direct signing. Takes precedence over
+	// key_id. chain is required when private_key is used.
+	PrivateKey string `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	// Hex encoded payload. secp256k1 chains require a 32-byte digest;
+	// ed25519/sr25519 chains sign the decoded bytes as-is.
+	Data          string `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SignReq) Reset() {
 	*x = SignReq{}
-	mi := &file_proto_core_proto_msgTypes[14]
+	mi := &file_proto_core_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +473,7 @@ func (x *SignReq) String() string {
 func (*SignReq) ProtoMessage() {}
 
 func (x *SignReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[14]
+	mi := &file_proto_core_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +486,14 @@ func (x *SignReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignReq.ProtoReflect.Descriptor instead.
 func (*SignReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{14}
+	return file_proto_core_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SignReq) GetChain() string {
+	if x != nil {
+		return x.Chain
+	}
+	return ""
 }
 
 func (x *SignReq) GetKeyId() string {
@@ -900,13 +503,6 @@ func (x *SignReq) GetKeyId() string {
 	return ""
 }
 
-func (x *SignReq) GetHdWalletIndex() uint32 {
-	if x != nil {
-		return x.HdWalletIndex
-	}
-	return 0
-}
-
 func (x *SignReq) GetPrivateKey() string {
 	if x != nil {
 		return x.PrivateKey
@@ -914,9 +510,9 @@ func (x *SignReq) GetPrivateKey() string {
 	return ""
 }
 
-func (x *SignReq) GetHash() string {
+func (x *SignReq) GetData() string {
 	if x != nil {
-		return x.Hash
+		return x.Data
 	}
 	return ""
 }
@@ -925,13 +521,15 @@ type SignRsp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
 	Signature     string                 `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
+	Chain         string                 `protobuf:"bytes,3,opt,name=chain,proto3" json:"chain,omitempty"`
+	Address       string                 `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SignRsp) Reset() {
 	*x = SignRsp{}
-	mi := &file_proto_core_proto_msgTypes[15]
+	mi := &file_proto_core_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +541,7 @@ func (x *SignRsp) String() string {
 func (*SignRsp) ProtoMessage() {}
 
 func (x *SignRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[15]
+	mi := &file_proto_core_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +554,7 @@ func (x *SignRsp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignRsp.ProtoReflect.Descriptor instead.
 func (*SignRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{15}
+	return file_proto_core_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SignRsp) GetError() *Error {
@@ -973,6 +571,20 @@ func (x *SignRsp) GetSignature() string {
 	return ""
 }
 
+func (x *SignRsp) GetChain() string {
+	if x != nil {
+		return x.Chain
+	}
+	return ""
+}
+
+func (x *SignRsp) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
 var File_proto_core_proto protoreflect.FileDescriptor
 
 const file_proto_core_proto_rawDesc = "" +
@@ -980,65 +592,40 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x10proto/core.proto\x12\x05proto\"?\n" +
 	"\x05Error\x12$\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x10.proto.ErrorCodeR\x04code\x12\x10\n" +
-	"\x03msg\x18\x02 \x01(\tR\x03msg\"#\n" +
-	"\rTestKeeperReq\x12\x12\n" +
-	"\x04echo\x18\x01 \x01(\tR\x04echo\"[\n" +
-	"\rTestKeeperRsp\x12\"\n" +
+	"\x03msg\x18\x02 \x01(\tR\x03msg\"\x1f\n" +
+	"\tHealthReq\x12\x12\n" +
+	"\x04echo\x18\x01 \x01(\tR\x04echo\"o\n" +
+	"\tHealthRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x12\n" +
 	"\x04echo\x18\x02 \x01(\tR\x04echo\x12\x12\n" +
-	"\x04time\x18\x03 \x01(\tR\x04time\"Q\n" +
-	"\x0eGenerateKeyReq\x12(\n" +
-	"\x10show_private_key\x18\x01 \x01(\bR\x0eshowPrivateKey\x12\x15\n" +
-	"\x06key_id\x18\x02 \x01(\tR\x05keyId\"\x86\x01\n" +
-	"\x0eGenerateKeyRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x15\n" +
-	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x18\n" +
-	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1f\n" +
-	"\vprivate_key\x18\x04 \x01(\tR\n" +
-	"privateKey\"]\n" +
-	"\tAddKeyReq\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1f\n" +
-	"\vprivate_key\x18\x03 \x01(\tR\n" +
-	"privateKey\"/\n" +
-	"\tAddKeyRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\"?\n" +
-	"\x14SetEncryptionSeedReq\x12'\n" +
-	"\x0fencryption_seed\x18\x01 \x01(\tR\x0eencryptionSeed\":\n" +
-	"\x14SetEncryptionSeedRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\"\x9b\x01\n" +
-	"\x12GenerateAddressReq\x12(\n" +
-	"\x10show_private_key\x18\x01 \x01(\bR\x0eshowPrivateKey\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\rR\x06number\x12!\n" +
-	"\fis_ephemeral\x18\x03 \x01(\bR\visEphemeral\x12 \n" +
-	"\fis_hd_wallet\x18\x04 \x01(\bR\n" +
-	"isHdWallet\"\x83\x01\n" +
+	"\x04time\x18\x03 \x01(\tR\x04time\x12\x16\n" +
+	"\x06chains\x18\x04 \x03(\tR\x06chains\"l\n" +
+	"\x12GenerateAddressReq\x12\x14\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\rR\x06number\x12(\n" +
+	"\x10show_private_key\x18\x03 \x01(\bR\x0eshowPrivateKey\"\x90\x01\n" +
 	"\aAddress\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1f\n" +
-	"\vprivate_key\x18\x03 \x01(\tR\n" +
-	"privateKey\x12&\n" +
-	"\x0fhd_wallet_index\x18\x04 \x01(\rR\rhdWalletIndex\"f\n" +
+	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
+	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x18\n" +
+	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x04 \x01(\tR\tpublicKey\x12\x1f\n" +
+	"\vprivate_key\x18\x05 \x01(\tR\n" +
+	"privateKey\"f\n" +
 	"\x12GenerateAddressRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12,\n" +
-	"\taddresses\x18\x02 \x03(\v2\x0e.proto.AddressR\taddresses\"\x89\x01\n" +
-	"\rAddAddressReq\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1f\n" +
-	"\vprivate_key\x18\x03 \x01(\tR\n" +
-	"privateKey\x12&\n" +
-	"\x0fhd_wallet_index\x18\x04 \x01(\rR\rhdWalletIndex\"3\n" +
-	"\rAddAddressRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\"}\n" +
-	"\aSignReq\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12&\n" +
-	"\x0fhd_wallet_index\x18\x02 \x01(\rR\rhdWalletIndex\x12\x1f\n" +
+	"\taddresses\x18\x02 \x03(\v2\x0e.proto.AddressR\taddresses\"k\n" +
+	"\aSignReq\x12\x14\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x15\n" +
+	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x1f\n" +
 	"\vprivate_key\x18\x03 \x01(\tR\n" +
 	"privateKey\x12\x12\n" +
-	"\x04hash\x18\x04 \x01(\tR\x04hash\"K\n" +
+	"\x04data\x18\x04 \x01(\tR\x04data\"{\n" +
 	"\aSignRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\tR\tsignature*\xe7\x01\n" +
+	"\tsignature\x18\x02 \x01(\tR\tsignature\x12\x14\n" +
+	"\x05chain\x18\x03 \x01(\tR\x05chain\x12\x18\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddress*\xce\x01\n" +
 	"\tErrorCode\x12\x11\n" +
 	"\rERROR_CODE_OK\x10\x00\x12\x16\n" +
 	"\x12ERROR_CODE_UNKNOWN\x10\x01\x12\x1d\n" +
@@ -1046,16 +633,10 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x17ERROR_CODE_UNAUTHORIZED\x10\x03\x12\x1c\n" +
 	"\x18ERROR_CODE_INVALID_PARAM\x10\x04\x12\x1c\n" +
 	"\x18ERROR_CODE_KEY_NOT_FOUND\x10\x05\x12\x1e\n" +
-	"\x1aERROR_CODE_CALL_GRPC_ERROR\x10\x06\x12\x17\n" +
-	"\x13ERROR_CODE_DB_ERROR\x10\a2\xa9\x03\n" +
-	"\x0eEnclaveService\x122\n" +
-	"\x04Test\x12\x14.proto.TestKeeperReq\x1a\x14.proto.TestKeeperRsp\x12M\n" +
-	"\x11SetEncryptionSeed\x12\x1b.proto.SetEncryptionSeedReq\x1a\x1b.proto.SetEncryptionSeedRsp\x12;\n" +
-	"\vGenerateKey\x12\x15.proto.GenerateKeyReq\x1a\x15.proto.GenerateKeyRsp\x12,\n" +
-	"\x06AddKey\x12\x10.proto.AddKeyReq\x1a\x10.proto.AddKeyRsp\x12G\n" +
-	"\x0fGenerateAddress\x12\x19.proto.GenerateAddressReq\x1a\x19.proto.GenerateAddressRsp\x128\n" +
-	"\n" +
-	"AddAddress\x12\x14.proto.AddAddressReq\x1a\x14.proto.AddAddressRsp\x12&\n" +
+	"\x1aERROR_CODE_CALL_GRPC_ERROR\x10\x062\xaf\x01\n" +
+	"\x0eEnclaveService\x12,\n" +
+	"\x06Health\x12\x10.proto.HealthReq\x1a\x10.proto.HealthRsp\x12G\n" +
+	"\x0fGenerateAddress\x12\x19.proto.GenerateAddressReq\x1a\x19.proto.GenerateAddressRsp\x12&\n" +
 	"\x04Sign\x12\x0e.proto.SignReq\x1a\x0e.proto.SignRspB\tZ\a./protob\x06proto3"
 
 var (
@@ -1071,55 +652,35 @@ func file_proto_core_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_core_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_proto_core_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_proto_core_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_proto_core_proto_goTypes = []any{
-	(ErrorCode)(0),               // 0: proto.ErrorCode
-	(*Error)(nil),                // 1: proto.Error
-	(*TestKeeperReq)(nil),        // 2: proto.TestKeeperReq
-	(*TestKeeperRsp)(nil),        // 3: proto.TestKeeperRsp
-	(*GenerateKeyReq)(nil),       // 4: proto.GenerateKeyReq
-	(*GenerateKeyRsp)(nil),       // 5: proto.GenerateKeyRsp
-	(*AddKeyReq)(nil),            // 6: proto.AddKeyReq
-	(*AddKeyRsp)(nil),            // 7: proto.AddKeyRsp
-	(*SetEncryptionSeedReq)(nil), // 8: proto.SetEncryptionSeedReq
-	(*SetEncryptionSeedRsp)(nil), // 9: proto.SetEncryptionSeedRsp
-	(*GenerateAddressReq)(nil),   // 10: proto.GenerateAddressReq
-	(*Address)(nil),              // 11: proto.Address
-	(*GenerateAddressRsp)(nil),   // 12: proto.GenerateAddressRsp
-	(*AddAddressReq)(nil),        // 13: proto.AddAddressReq
-	(*AddAddressRsp)(nil),        // 14: proto.AddAddressRsp
-	(*SignReq)(nil),              // 15: proto.SignReq
-	(*SignRsp)(nil),              // 16: proto.SignRsp
+	(ErrorCode)(0),             // 0: proto.ErrorCode
+	(*Error)(nil),              // 1: proto.Error
+	(*HealthReq)(nil),          // 2: proto.HealthReq
+	(*HealthRsp)(nil),          // 3: proto.HealthRsp
+	(*GenerateAddressReq)(nil), // 4: proto.GenerateAddressReq
+	(*Address)(nil),            // 5: proto.Address
+	(*GenerateAddressRsp)(nil), // 6: proto.GenerateAddressRsp
+	(*SignReq)(nil),            // 7: proto.SignReq
+	(*SignRsp)(nil),            // 8: proto.SignRsp
 }
 var file_proto_core_proto_depIdxs = []int32{
-	0,  // 0: proto.Error.code:type_name -> proto.ErrorCode
-	1,  // 1: proto.TestKeeperRsp.error:type_name -> proto.Error
-	1,  // 2: proto.GenerateKeyRsp.error:type_name -> proto.Error
-	1,  // 3: proto.AddKeyRsp.error:type_name -> proto.Error
-	1,  // 4: proto.SetEncryptionSeedRsp.error:type_name -> proto.Error
-	1,  // 5: proto.GenerateAddressRsp.error:type_name -> proto.Error
-	11, // 6: proto.GenerateAddressRsp.addresses:type_name -> proto.Address
-	1,  // 7: proto.AddAddressRsp.error:type_name -> proto.Error
-	1,  // 8: proto.SignRsp.error:type_name -> proto.Error
-	2,  // 9: proto.EnclaveService.Test:input_type -> proto.TestKeeperReq
-	8,  // 10: proto.EnclaveService.SetEncryptionSeed:input_type -> proto.SetEncryptionSeedReq
-	4,  // 11: proto.EnclaveService.GenerateKey:input_type -> proto.GenerateKeyReq
-	6,  // 12: proto.EnclaveService.AddKey:input_type -> proto.AddKeyReq
-	10, // 13: proto.EnclaveService.GenerateAddress:input_type -> proto.GenerateAddressReq
-	13, // 14: proto.EnclaveService.AddAddress:input_type -> proto.AddAddressReq
-	15, // 15: proto.EnclaveService.Sign:input_type -> proto.SignReq
-	3,  // 16: proto.EnclaveService.Test:output_type -> proto.TestKeeperRsp
-	9,  // 17: proto.EnclaveService.SetEncryptionSeed:output_type -> proto.SetEncryptionSeedRsp
-	5,  // 18: proto.EnclaveService.GenerateKey:output_type -> proto.GenerateKeyRsp
-	7,  // 19: proto.EnclaveService.AddKey:output_type -> proto.AddKeyRsp
-	12, // 20: proto.EnclaveService.GenerateAddress:output_type -> proto.GenerateAddressRsp
-	14, // 21: proto.EnclaveService.AddAddress:output_type -> proto.AddAddressRsp
-	16, // 22: proto.EnclaveService.Sign:output_type -> proto.SignRsp
-	16, // [16:23] is the sub-list for method output_type
-	9,  // [9:16] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	0, // 0: proto.Error.code:type_name -> proto.ErrorCode
+	1, // 1: proto.HealthRsp.error:type_name -> proto.Error
+	1, // 2: proto.GenerateAddressRsp.error:type_name -> proto.Error
+	5, // 3: proto.GenerateAddressRsp.addresses:type_name -> proto.Address
+	1, // 4: proto.SignRsp.error:type_name -> proto.Error
+	2, // 5: proto.EnclaveService.Health:input_type -> proto.HealthReq
+	4, // 6: proto.EnclaveService.GenerateAddress:input_type -> proto.GenerateAddressReq
+	7, // 7: proto.EnclaveService.Sign:input_type -> proto.SignReq
+	3, // 8: proto.EnclaveService.Health:output_type -> proto.HealthRsp
+	6, // 9: proto.EnclaveService.GenerateAddress:output_type -> proto.GenerateAddressRsp
+	8, // 10: proto.EnclaveService.Sign:output_type -> proto.SignRsp
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_proto_core_proto_init() }
@@ -1133,7 +694,7 @@ func file_proto_core_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_core_proto_rawDesc), len(file_proto_core_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

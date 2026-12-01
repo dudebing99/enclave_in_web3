@@ -65,28 +65,30 @@ systemctl restart nitro-enclaves-allocator.service
 
 ### Building
 
+Build the keeper Docker image and the enclave image (`enclave_keeper.eif`):
+
 ```bash
-docker build -t hello-enclave:1.0 ./
+docker build -t enclave_keeper:latest -f dockerfile_keeper ./
+nitro-cli build-enclave --docker-uri enclave_keeper:latest --output-file /tmp/enclave_keeper.eif
 ```
 
-Then, use the above Docker image tag to build the enclave image (`hello.eif`):
+The client image can run on the host (or outside the enclave):
 
 ```bash
-nitro-cli build-enclave --docker-uri hello-enclave:1.0 --output-file /tmp/hello.eif
+docker build -t enclave_client:latest -f dockerfile_client ./
 ```
 
 ### Running
 
-Now that we have brand-new enclave image, let's use `nitro-cli` to boot it up:
+Boot the keeper inside the enclave:
 
 ```bash
-nitro-cli run-enclave --eif-path /tmp/hello.eif --cpu-count 2 --memory 128 --debug-mode
+nitro-cli run-enclave --eif-path /tmp/enclave_keeper.eif --cpu-count 2 --memory 3000 --debug-mode
 ```
 
-Note: we are running the enclave in debug mode in order to be able to access
-      to its console and see our greeting.
-
-We should now be able to connect to the enclave console and see our greeting:
+`nitro-cli describe-enclaves` reports the `EnclaveCID`; the client uses it as
+`ENCLAVE_VSOCK_CID` (see below). In debug mode the enclave console can be
+attached with:
 
 ```bash
 nitro-cli console --enclave-id $(nitro-cli describe-enclaves | jq -r ".[0].EnclaveID")
@@ -96,3 +98,20 @@ nitro-cli console --enclave-id $(nitro-cli describe-enclaves | jq -r ".[0].Encla
 ```bash
 nitro-cli terminate-enclave --enclave-id $(nitro-cli describe-enclaves | jq -r ".[0].EnclaveID")
 ```
+
+### gRPC transport
+
+`enclave-keeper` and `enclave-client` use vsock automatically on Linux and TCP
+automatically on macOS (useful for local development). The transport can be
+forced with environment variables:
+
+```bash
+# inside the enclave / on Linux
+ENCLAVE_TRANSPORT=vsock ENCLAVE_VSOCK_CID=22 ENCLAVE_VSOCK_PORT=1024 ./enclave-keeper
+
+# local development over TCP
+ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 ./enclave-keeper
+```
+
+See the main [README.md](README.md#架构与网络层) for the complete configuration
+reference.

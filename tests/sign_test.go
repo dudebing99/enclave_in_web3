@@ -5,7 +5,7 @@ package tests
 import (
 	"context"
 	"crypto/ecdsa"
-	"enclave_in_web3/key_manage"
+	"enclave_in_web3/chains"
 	"encoding/hex"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -16,13 +16,6 @@ import (
 )
 
 func TestSign(t *testing.T) {
-	//keeper := key_manage.NewKeeper()
-	//key, err := keeper.GenerateKey()
-	//if err != nil {
-	//	t.Fatal(err)
-	//}
-	//t.Log(key.Address, " -> ", key.PrivateKey)
-
 	client, err := ethclient.Dial("http://127.0.0.1:8545")
 
 	keyBytes := "dfd5b91a521e985eef6d2b46cd0b170f72b0315c741b1e7389e1e4493c9e4f6f" // 0xE7c441409A79E8Eec7489de81697b3fE44281182
@@ -92,18 +85,18 @@ func TestSign(t *testing.T) {
 	signHash := signer.Hash(tx)
 	t.Log("signHash:", signHash.Hex())
 
-	signature, err := key_manage.Sign(keyBytes, signHash.Bytes())
+	privateKeyBytes, err := hex.DecodeString(keyBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
+	signatureBytes, err := chains.Sign(chains.Ethereum, privateKeyBytes, signHash.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature := hex.EncodeToString(signatureBytes)
 	t.Log("signature:", signature)
 
-	decodedSignature, err := hex.DecodeString(signature)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	signedTx, err := tx.WithSignature(signer, decodedSignature)
+	signedTx, err := tx.WithSignature(signer, signatureBytes)
 	if err != nil {
 		t.Fatal(err)
 	}

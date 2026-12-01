@@ -4,147 +4,191 @@
 ![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/go.yml/badge.svg)
 ![GitHub Actions Status](https://github.com/dudebing99/enclave_in_web3/actions/workflows/docker-image.yml/badge.svg)
 
-## 使用场景
+Keeper 运行在 Nitro Enclave 中，负责两件事：
 
-- 在去中心化应用中，一般采用中心化+去中心化混合架构。在中心化后台服务进行业务处理时，需要使用指定合约预设的签名地址对业务数据
-  进行签名，然后将签名数据在去中心化的合约中进行验签
+1. **生成地址**：按公链生成私钥、公钥和地址，私钥只保存在 Enclave 进程内存中
+2. **签名**：使用内存中的私钥（或调用方传入的临时私钥）对数据签名
 
-举例：在一个 NFT 抢购应用中
+Keeper 重启后内存中的密钥会全部丢失，请由上层业务系统自行保存加密后的私钥或密钥备份。
 
-1. 当用户发起抢购时，后台服务会根据预设的各项条件进行判断，使用指定的签名地址生成包含 NFT 属性的签名数据
-2. 用户支付代币并携带签名数据与合约进行交互
-3. 合约即可对签名数据进行验证并做相应的处理
+## 支持的公链
 
-- 交易所热钱包管理
+| 链 | `chain` 取值 | 别名 | 曲线 | 地址格式 | 签名输入 | 签名输出（hex） |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bitcoin | `bitcoin` | `btc` | secp256k1 | P2PKH 主网，Base58Check（`1...`） | 32 字节 digest | DER 编码 ECDSA |
+| Ethereum | `ethereum` | `eth` | secp256k1 | EIP-55 校验和地址（`0x...`） | 32 字节 digest | 65 字节 `R \|\| S \|\| V`，`V` 为 0/1 |
+| Solana | `solana` | `sol` | ed25519 | Base58 公钥 | 任意字节 | 64 字节 ed25519 |
+| XRP | `xrp` | `ripple` | secp256k1 | Classic Address（`r...`），Ripple Base58Check | 32 字节 digest | DER 编码 ECDSA |
+| Sui | `sui` | - | ed25519 | `0x` + `blake2b-256(0x00 \|\| pubkey)` | 任意字节 | 64 字节 ed25519 |
+| Aptos | `aptos` | `apt` | ed25519 | `0x` + `sha3-256(pubkey \|\| 0x00)` | 任意字节 | 64 字节 ed25519 |
+| Polkadot | `polkadot` | `dot`, `polk` | sr25519 | SS58，network prefix `0`（`1...`） | 任意字节 | 64 字节 sr25519（substrate signing context） |
+| Cosmos / Atom | `cosmos` | `atom` | secp256k1 | Bech32，HRP `cosmos`（`cosmos1...`） | 32 字节 digest | 64 字节 `R \|\| S` |
+| TON | `ton` | - | ed25519 | Wallet v4r2 用户友好地址（`UQ...`） | 任意字节 | 64 字节 ed25519 |
+| TRON | `tron` | `trx` | secp256k1 | Base58Check（`T...`） | 32 字节 digest | 65 字节 `R \|\| S \|\| V`，`V` 为 27/28 |
 
-通过在 Keeper 中生成私钥，获取对应的地址和加密之后的私钥。开发、运维、客服人员在可以不需要接触热钱包的前提下实现对热钱包地址
-的配置、使用。例如，当用户提现时，需要从热钱包给用户指定的链上地址转账，只需要调用 Keeper 的签名或者转账接口即可实现
+说明：
 
-- 交易所用户钱包管理
+- **secp256k1 链**（Bitcoin、Ethereum、XRP、Cosmos、TRON）的 `data` 必须是 32 字节
+  digest，调用方需要先按各链规则做哈希（例如 Ethereum 用 Keccak-256，Bitcoin 用
+  double-SHA256）。
+- **ed25519 / sr25519 链**（Solana、Sui、Aptos、TON、Polkadot）的 `data` 是待签名的原始
+  字节，链上需要的 intent、domain separator 等前缀由调用方自行拼接。
+- 私钥格式：secp256k1 为 32 字节；ed25519 为 32 字节 seed（签名时也接受 64 字节展开私钥）；
+  Polkadot sr25519 为 32 字节 mini secret（也接受 64 字节 secret）。
+- 公钥格式：secp256k1 返回 33 字节压缩公钥；ed25519/sr25519 返回 32 字节公钥。
+- TON 地址基于 wallet v4r2 合约的 state init 计算，输出 non-bounceable 主网地址（`UQ...`），
+  原始 `0:<64 hex>` 形式可自行转换。
+- Cosmos 默认使用 Cosmos Hub 的 `cosmos` HRP；其他 Cosmos 链可以复用签名逻辑，地址需要按
+  对应 HRP 重新编码。
 
-参考 “交易所热钱包管理”
+## 架构与网络层
 
-## 使用技巧
+```text
+业务服务
+   │ HTTP/JSON
+   ▼
+enclave-client（gateway） ── gRPC ──▶ enclave-keeper（Nitro Enclave）
+                                      │
+                                      └── 私钥只存在于进程内存
+```
 
-- 如果想节省硬件资源，生成瞬时地址，签名时携带加密之后的私钥去请求 Keeper 签名
-- 如果想简化大量的用户钱包管理，使用 HD 方式即可
+gRPC 网络层支持 **TCP** 和 **vsock**：
 
-## ENCLAVE CLIENT
+- 在 **macOS / Windows / 其他非 Linux 平台** 上自动使用 TCP，方便本地开发调试
+- 在 **Linux** 上自动使用 vsock（Nitro Enclave 生产环境）
+- 任何时候都可以通过环境变量强制指定
 
-### 接口
+### 传输配置
 
-- 测试接口 `/api/test/keeper` `POST`
+配置文件（`conf/application_client.yml`、`conf/application_keeper.yml`）：
 
-> 测试 client 与 keeper 通信是否正常
+```yaml
+transport:
+  # auto | tcp | vsock
+  mode: auto
+  # TCP 模式下 keeper 监听地址 / client 连接地址
+  tcp-addr: "127.0.0.1:1024"
+  # vsock 模式下的 enclave CID 和端口
+  vsock-cid: 22
+  vsock-port: 1024
+```
 
-示例请求
+环境变量优先级高于配置文件：
+
+| 环境变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `ENCLAVE_TRANSPORT` | `auto`、`tcp` 或 `vsock` | `auto` |
+| `ENCLAVE_TCP_ADDR` | TCP 地址，`host:port` | 配置文件中的 `transport.tcp-addr` |
+| `ENCLAVE_VSOCK_CID` | client 连接 enclave 使用的 CID | `22` |
+| `ENCLAVE_VSOCK_PORT` | vsock 端口 | `1024` |
+
+本地开发（macOS 可以完全不用设置环境变量）：
 
 ```bash
-curl http://localhost:10000/api/test/keeper -X POST -d '{"echo":"hello"}' -s | jq
+# terminal 1
+go run ./cmd/keeper -config conf/application_keeper.yml
+
+# terminal 2
+go run ./cmd/client -config conf/application_client.yml
+```
+
+强制使用 TCP：
+
+```bash
+ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
+  go run ./cmd/keeper -config conf/application_keeper.yml
+
+ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
+  go run ./cmd/client -config conf/application_client.yml
+```
+
+在 Enclave 内使用 vsock：
+
+```bash
+ENCLAVE_TRANSPORT=vsock ENCLAVE_VSOCK_CID=22 ENCLAVE_VSOCK_PORT=1024 \
+  ./enclave-client -config conf/application.yml
+```
+
+## 编译
+
+```bash
+make enclave-client
+make enclave-keeper
+
+# 或者直接编译
+go build -o bin/enclave-client ./cmd/client
+go build -o bin/enclave-keeper ./cmd/keeper
+```
+
+## HTTP 接口
+
+默认监听 `0.0.0.0:10000`，请求和响应均使用 JSON。
+
+### 健康检查
+
+`GET /api/health` 或 `POST /api/health`
+
+响应中的 `chains` 字段是当前 Keeper 支持的全部链名称。
+
+```bash
+curl http://localhost:10000/api/health -s | jq
+```
+
+```json
 {
   "error": {
     "code": 0,
     "msg": "ok"
   },
-  "echo": "hello",
-  "time": "2025-04-15 09:11:41"
+  "echo": "",
+  "time": "2025-04-15 09:11:41",
+  "chains": [
+    "aptos",
+    "bitcoin",
+    "cosmos",
+    "ethereum",
+    "polkadot",
+    "solana",
+    "sui",
+    "ton",
+    "tron",
+    "xrp"
+  ]
 }
 ```
 
-- 生成私钥接口 `/api/key/generate` `POST`
-
-示例请求
+POST 方式可以携带 `echo`：
 
 ```bash
-curl http://localhost:10000/api/key/generate -X POST -d '{}' -s | jq
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  },
-  "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
-  "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
-  "private_key": ""
-}
+curl http://localhost:10000/api/health -X POST -d '{"echo":"hello"}' -s | jq
 ```
 
-> 测试模式下，可以返回生成的私钥，生产模式下不建议使用
+GET 方式也可以通过查询参数传入：
 
 ```bash
-curl http://localhost:10000/api/key/generate -X POST -d '{"show_private_key":true}' -s | jq
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  },
-  "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
-  "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
-  "private_key": "1db13f9c3a3c91c9949f26040d33504ccb08d71acff4f76782b897a9383b7dc4"
-}
+curl 'http://localhost:10000/api/health?echo=hello' -s | jq
 ```
 
-- 添加私钥接口 `/api/key/add` `POST`
+### 生成地址
 
-示例请求
+`POST /api/address/generate`
+
+请求参数：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `chain` | string | 是 | 链名称或别名，见上表 |
+| `number` | uint32 | 否 | 生成数量，默认 1，最大 100 |
+| `show_private_key` | bool | 否 | 是否返回明文私钥；生产模式（`gateway.debug=false`）禁止为 `true` |
+
+示例：生成以太坊地址
 
 ```bash
-curl http://localhost:10000/api/key/add -X POST -d '{"key_id":"3bf2b6cb-debe-4c75-bb6e-38a35e818680","address":"0x5d1D0e4A7775BD50565af85b679E726648753bC5","private_key":"ac904c67de52249561ea562f3190a7c875346c697ad80d8b037fecf688959293"}' -s | jq
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  }
-}
+curl http://localhost:10000/api/address/generate -X POST \
+  -d '{"chain":"ethereum","number":1}' -s | jq
 ```
 
-- 签名消息接口 `/api/sign` `POST`
-
-示例请求
-
-```bash
-curl http://localhost:10000/api/sign -X POST -d '{"key_id": "f47ac10b-58cc-0372-8567-0e02b2c3d479", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  },
-  "signature": "5a5392e0454e4c68339d62193dc1393082ca03cdf30e856ea54e60931bb1595467879a130cbf3e0149c96ef31f4e4e654adb6daa67541b13cc263d798aa4e27a00"
-}
-```
-
-> 如果请求的签名私钥不存在，错误如下
-
-```bash
-curl http://localhost:10000/api/sign -X POST -d '{"key_id": "b16a2659-a332-4293-9604-a8d1b3f879a3", "hash": "0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' -s | jq
-{
-  "error": {
-    "code": 2,
-    "msg": "key id: b16a2659-a332-4293-9604-a8d1b3f879a3 not found"
-  },
-  "signature": ""
-}
-```
-
-- 设置加密种子接口 `/api/key/set_encryption_seed` `POST`
-
-示例请求
-
-```bash
-curl 'http://localhost:10000/api/key/set_encryption_seed' -X POST -d '{"encryption_seed":"oXuVXyjjGR5YdmNxf&Qjut2b-6s*wnU!DOqPSAUW#(5k!rrYnn)uAc_DOL-VkENJU-"}' -s | jq
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  }
-}
-```
-
-- 生成地址接口 `/api/key/generate_address` `POST`
-
-示例请求
-
-```bash
-curl 'http://localhost:10000/api/key/generate_address' -X POST -d '{"is_hd_wallet": true, "number": 2}' -s | jq
+```json
 {
   "error": {
     "code": 0,
@@ -152,139 +196,251 @@ curl 'http://localhost:10000/api/key/generate_address' -X POST -d '{"is_hd_walle
   },
   "addresses": [
     {
-      "key_id": "8c339fe7-d9a8-4e23-b549-83dc79957cc4",
-      "address": "0x041E09Ac4EDf9c8198FBedD82c89FF88D72c67e2",
-      "private_key": "",
-      "hd_wallet_index": 2
-    },
-    {
-      "key_id": "ee48dc2a-d187-44cf-8e10-fda9f2d5b49c",
-      "address": "0xc8bDCB8629C6FaD267D632c3ca358646ee8B1dCd",
-      "private_key": "",
-      "hd_wallet_index": 3
+      "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
+      "chain": "ethereum",
+      "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
+      "public_key": "03...",
+      "private_key": ""
     }
   ]
 }
 ```
 
-- HTTP 响应头部包含 Request-Id，结合日志文件可以追踪业务或者排查错误
+生产模式默认不返回私钥。本地调试时可以把 `gateway.debug` 设为 `true`，再打开
+`show_private_key`：
 
 ```bash
-< HTTP/1.1 200 OK
-< Content-Type: text/plain; charset=utf-8
-< Request-Id: 4a80058c306d291
-< Date: Tue, 15 Apr 2025 02:59:39 GMT
-< Content-Length: 191
+curl http://localhost:10000/api/address/generate -X POST \
+  -d '{"chain":"solana","show_private_key":true}' -s | jq
 ```
 
-## ENCLAVE KEEPER
-
-暂无
-
-## 一键部署
-
-> enclave_client 可以（不使用 docker）直接在宿主机 EC2 编译、运行，注释掉脚本相关代码即可
-
-```bash
-git clone https://github.com/dudebing99/enclave_in_web3.git
-
-cd enclave_in_web3
-
-echo "initialize env ..."
-bash init.sh
-
-echo "deploy services ..."
-bash deploy.sh
-```
-
-预期输出参考样例
-
-```bash
-[+] Building 32.1s (16/16) FINISHED                                                                                                                                            docker:default
- => [internal] load build definition from dockerfile_keeper                                                                                                                              0.0s
- => => transferring dockerfile: 796B                                                                                                                                                     0.0s
- => [internal] load metadata for docker.io/library/alpine:latest                                                                                                                         0.1s
- => [internal] load metadata for docker.io/library/golang:1.19-alpine                                                                                                                    0.1s
- => [internal] load .dockerignore                                                                                                                                                        0.0s
- => => transferring context: 2B                                                                                                                                                          0.0s
- => [builder 1/6] FROM docker.io/library/golang:1.19-alpine@sha256:0ec0646e208ea58e5d29e558e39f2e59fccf39b7bda306cb53bbaff91919eca5                                                      0.0s
- => [stage-1 1/4] FROM docker.io/library/alpine:latest@sha256:56fa17d2a7e7f168a043a2712e63aed1f8543aeafdcee47c58dcffe38ed51099                                                           0.0s
- => [internal] load build context                                                                                                                                                        0.2s
- => => transferring context: 24.52MB                                                                                                                                                     0.2s
- => CACHED [builder 2/6] RUN apk add --no-cache gcc libc-dev make                                                                                                                        0.0s
- => CACHED [builder 3/6] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
- => [builder 4/6] COPY . .                                                                                                                                                               0.4s
- => [builder 5/6] RUN go mod tidy                                                                                                                                                        7.4s
- => [builder 6/6] RUN go build -o bin/enclave-keeper ./cmd/keeper/main.go                                                                                                               23.9s
- => CACHED [stage-1 2/4] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
- => CACHED [stage-1 3/4] COPY --from=builder /enclave_in_web3/bin/enclave-keeper ./                                                                                                      0.0s
- => CACHED [stage-1 4/4] COPY --from=builder /enclave_in_web3/conf/application_keeper.yml ./conf/application.yml                                                                         0.0s
- => exporting to image                                                                                                                                                                   0.0s
- => => exporting layers                                                                                                                                                                  0.0s
- => => writing image sha256:e6d74e77dc4a4f4038dbd94644d9205e7f12421e3c423990655918a119617930                                                                                             0.0s
- => => naming to docker.io/library/enclave_keeper:latest                                                                                                                                 0.0s
-[+] Building 29.1s (16/16) FINISHED                                                                                                                                            docker:default
- => [internal] load build definition from dockerfile_client                                                                                                                              0.0s
- => => transferring dockerfile: 810B                                                                                                                                                     0.0s
- => [internal] load metadata for docker.io/library/alpine:latest                                                                                                                         0.1s
- => [internal] load metadata for docker.io/library/golang:1.19-alpine                                                                                                                    0.1s
- => [internal] load .dockerignore                                                                                                                                                        0.0s
- => => transferring context: 2B                                                                                                                                                          0.0s
- => [builder 1/6] FROM docker.io/library/golang:1.19-alpine@sha256:0ec0646e208ea58e5d29e558e39f2e59fccf39b7bda306cb53bbaff91919eca5                                                      0.0s
- => [internal] load build context                                                                                                                                                        0.0s
- => => transferring context: 16.99kB                                                                                                                                                     0.0s
- => [stage-1 1/4] FROM docker.io/library/alpine:latest@sha256:56fa17d2a7e7f168a043a2712e63aed1f8543aeafdcee47c58dcffe38ed51099                                                           0.0s
- => CACHED [builder 2/6] RUN apk add --no-cache gcc libc-dev make                                                                                                                        0.0s
- => CACHED [builder 3/6] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
- => CACHED [builder 4/6] COPY . .                                                                                                                                                        0.0s
- => CACHED [builder 5/6] RUN go mod tidy                                                                                                                                                 0.0s
- => [builder 6/6] RUN go build -o bin/enclave-client ./cmd/client/main.go                                                                                                               28.8s
- => CACHED [stage-1 2/4] WORKDIR /enclave_in_web3                                                                                                                                        0.0s
- => CACHED [stage-1 3/4] COPY --from=builder /enclave_in_web3/bin/enclave-client ./                                                                                                      0.0s
- => CACHED [stage-1 4/4] COPY --from=builder /enclave_in_web3/conf/application_client.yml ./conf/application.yml                                                                         0.0s
- => exporting to image                                                                                                                                                                   0.0s
- => => exporting layers                                                                                                                                                                  0.0s
- => => writing image sha256:37612af8097af3e32bab264c6113f54420dbeb4c0b1be57c2380c1abc094126c                                                                                             0.0s
- => => naming to docker.io/library/enclave_client:latest                                                                                                                                 0.0s
-WARNING! This will remove all dangling images.
-Are you sure you want to continue? [y/N] Total reclaimed space: 0B
-Start building the Enclave Image...
-Using the locally available Docker image...
-Enclave Image successfully created.
+```json
 {
-  "Measurements": {
-    "HashAlgorithm": "Sha384 { ... }",
-    "PCR0": "fd27433ffcb75192ab7ee460c8c9cf25e9d13900e749381dd7c23966a3159a3f852af39a0f88ac7c35174e2a626d362c",
-    "PCR1": "4b4d5b3661b3efc12920900c80e126e4ce783c522de6c02a2a5bf7af3a2b9327b86776f188e4be1c1c404a129dbda493",
-    "PCR2": "9ea41e12380e65ec2f05a47c8a373454d19a202baa42c409c2193bf8af6823c120e27205652e5f04001f02da35a7355f"
-  }
-}
-Start allocating memory...
-Started enclave with enclave-cid: 22, memory: 3000 MiB, cpu-ids: [1, 3]
-{
-  "EnclaveName": "enclave_keeper",
-  "EnclaveID": "i-0a8d6cd7bed188be7-enc194d70c4c759219",
-  "ProcessID": 42971,
-  "EnclaveCID": 22,
-  "NumberOfCPUs": 2,
-  "CPUIDs": [
-    1,
-    3
-  ],
-  "MemoryMiB": 3000
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "addresses": [
+    {
+      "key_id": "4a0b0f2d-...",
+      "chain": "solana",
+      "address": "F9kg4LKoCkTzHPHNBFJZEgsSoRVghq8gjQWgyTzYkRQc",
+      "public_key": "d241a5266cfa583a042f7c09de46a689548b4c75b6defa4d288e41ace2c8ce81",
+      "private_key": "8f...32-bytes-seed-hex"
+    }
+  ]
 }
 ```
 
-## 参考资料
+生成 Bitcoin、Polkadot、TON、TRON 地址：
 
-- [vsock in Go] https://github.com/mdlayher/vsock
-- [Installing the Nitro Enclaves CLI on Linux] https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave-cli-install.html
-- [Hello enclave] https://docs.aws.amazon.com/enclaves/latest/user/getting-started.html
-- [aws-nitro-enclaves-samples] https://github.com/aws/aws-nitro-enclaves-samples
-- [部署一个 Nitro Enclave 示例环境，结合 KMS 实现私钥安全] https://github.com/hxhwing/Nitro-Enclave-Demo
-- [基于 Nitro Enclave 构建安全的可信执行环境] https://aws.amazon.com/cn/blogs/china/build-a-secure-and-trusted-execution-environment-based-on-nitro-enclave/
-- [kms tool] https://github.com/aws/aws-nitro-enclaves-sdk-c
+```bash
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"btc"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"dot"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ton"}' -s | jq
+curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"trx"}' -s | jq
+```
+
+### 签名
+
+`POST /api/sign`
+
+请求参数：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `chain` | string | 条件必填 | 链名称或别名；使用 `key_id` 时可省略，使用 `private_key` 时必填 |
+| `key_id` | string | 条件必填 | `generate` 接口返回的 key id；私钥在 Keeper 内存中 |
+| `private_key` | string | 条件必填 | 十六进制明文私钥，用于临时签名；优先级高于 `key_id` |
+| `data` | string | 是 | 十六进制数据：secp256k1 链为 32 字节 digest，ed25519/sr25519 链为原始消息 |
+
+响应参数：
+
+| 字段 | 说明 |
+| --- | --- |
+| `signature` | 十六进制签名，编码见上表 |
+| `chain` | 实际使用的链 |
+| `address` | 签名私钥对应的地址 |
+
+示例：以太坊签名（32 字节 digest）
+
+```bash
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"ethereum","key_id":"5ed24411-76fc-4ea7-9887-a8f00df8f01b","data":"0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"}' \
+  -s | jq
+```
+
+```json
+{
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "signature": "5a5392e0454e4c68339d62193dc1393082ca03cdf30e856ea54e60931bb1595467879a130cbf3e0149c96ef31f4e4e654adb6daa67541b13cc263d798aa4e27a01",
+  "chain": "ethereum",
+  "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0"
+}
+```
+
+示例：Bitcoin 签名（返回 DER）
+
+```bash
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"bitcoin","key_id":"<key_id>","data":"<32-byte-digest-hex>"}' -s | jq
+```
+
+示例：Solana / Sui / Aptos / TON / Polkadot 签名（对原始消息签名）
+
+```bash
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"solana","key_id":"<key_id>","data":"68656c6c6f"}' -s | jq
+
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"polkadot","key_id":"<key_id>","data":"68656c6c6f"}' -s | jq
+```
+
+示例：XRP / Cosmos / TRON 签名（32 字节 digest）
+
+```bash
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"cosmos","key_id":"<key_id>","data":"<32-byte-digest-hex>"}' -s | jq
+```
+
+示例：使用临时私钥签名（不依赖 Keeper 内存中的 key）
+
+```bash
+curl http://localhost:10000/api/sign -X POST \
+  -d '{"chain":"ethereum","private_key":"<32-byte-hex>","data":"<32-byte-digest-hex>"}' -s | jq
+```
+
+> 临时私钥方式下 `chain` 必须显式传入，Keeper 不会保存该私钥。
+
+### 错误码
+
+| code | 含义 |
+| --- | --- |
+| 0 | 成功 |
+| 2 | Keeper 内部错误 |
+| 4 | 参数错误（未知链、数据长度不合法等） |
+| 5 | key_id 不存在 |
+| 6 | 调用 Keeper gRPC 失败 |
+
+错误响应示例：
+
+```json
+{
+  "error": {
+    "code": 5,
+    "msg": "key id: b16a2659-a332-4293-9604-a8d1b3f879a3 not found"
+  },
+  "signature": "",
+  "chain": "",
+  "address": ""
+}
+```
+
+HTTP 响应头包含 `Request-Id`，可以结合日志排查问题。
+
+## gRPC 接口
+
+`proto/core.proto`：
+
+```proto
+service EnclaveService {
+  rpc Health(HealthReq) returns (HealthRsp);
+  rpc GenerateAddress(GenerateAddressReq) returns (GenerateAddressRsp);
+  rpc Sign(SignReq) returns (SignRsp);
+}
+```
+
+| 方法 | 说明 |
+| --- | --- |
+| `Health` | 健康检查，返回 Keeper 支持的全部链 |
+| `GenerateAddress` | 生成地址，可选返回私钥 |
+| `Sign` | 使用 key_id 或临时私钥签名 |
+
+重新生成 Go 代码：
+
+```bash
+make protocol
+# 等价于：protoc --go_out=. --go-grpc_out=. ./proto/core.proto
+```
+
+## 配置说明
+
+`conf/application_client.yml`：
+
+```yaml
+gateway:
+  addr: "0.0.0.0:10000"
+  debug: false
+  enable-white-list: true
+  white-list:
+    - "127.0.0.1"
+    - "::1"
+
+transport:
+  mode: auto
+  tcp-addr: "127.0.0.1:1024"
+  vsock-cid: 22
+  vsock-port: 1024
+```
+
+`conf/application_keeper.yml`：
+
+```yaml
+keeper:
+  # 内存中最多保存的私钥数量
+  max-private-keys: 1000000
+
+transport:
+  mode: auto
+  tcp-addr: "0.0.0.0:1024"
+  vsock-cid: 22
+  vsock-port: 1024
+```
+
+- `gateway.debug=true` 时允许 `show_private_key=true`；生产环境请保持 `false`。
+- `keeper.max-private-keys` 控制 Keeper 内存中的密钥上限，达到上限后生成地址会报错。
+
+## Nitro Enclave 部署
+
+参考 [README_enclave.md](README_enclave.md) 初始化 EC2 和 Nitro Enclaves CLI。
+
+构建镜像并启动 Enclave：
+
+```bash
+docker build -t enclave_keeper:latest -f dockerfile_keeper ./
+docker build -t enclave_client:latest -f dockerfile_client ./
+
+nitro-cli build-enclave --docker-uri enclave_keeper:latest --output-file /tmp/enclave_keeper.eif
+nitro-cli run-enclave --eif-path /tmp/enclave_keeper.eif --cpu-count 2 --memory 3000
+```
+
+`nitro-cli describe-enclaves` 输出中的 `EnclaveCID` 即客户端使用的
+`ENCLAVE_VSOCK_CID`。生产环境在 Linux 上 `transport.mode=auto` 会自动使用 vsock，
+也可以显式设置 `ENCLAVE_TRANSPORT=vsock`。
+
+## 安全说明
+
+- 私钥仅存在于 Keeper 进程内存，不做任何 leveldb 持久化，进程退出即丢失。
+- 生产环境禁止通过 HTTP 接口返回明文私钥（`show_private_key` 会被拒绝）。
+- 使用 `private_key` 直接签名时，Keeper 不会保存该私钥，调用方需自行安全保管。
+- 建议在 Enclave 前面只暴露 client 的 HTTP 端口，Keeper 的 gRPC 端口只对 client 开放。
 
 ## 已知问题
 
-- rlp: too few elements ... 参考 `https://github.com/ethereum/go-ethereum/issues/26236`
+- TON 地址按 wallet v4r2 合约生成；如果使用其他钱包版本，地址会不同。
+- XRP 使用经典地址（classic address），不包含 X-address 标签。
+- Cosmos 地址默认使用 `cosmos` HRP；其他 Cosmos SDK 链请按自己的 HRP 重新编码。
+
+## 参考资料
+
+- [vsock in Go](https://github.com/mdlayher/vsock)
+- [Installing the Nitro Enclaves CLI on Linux](https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave-cli-install.html)
+- [Hello enclave](https://docs.aws.amazon.com/enclaves/latest/user/getting-started.html)
+- [aws-nitro-enclaves-samples](https://github.com/aws/aws-nitro-enclaves-samples)
+- [部署一个 Nitro Enclave 示例环境，结合 KMS 实现私钥安全](https://github.com/hxhwing/Nitro-Enclave-Demo)
+- [基于 Nitro Enclave 构建安全的可信执行环境](https://aws.amazon.com/cn/blogs/china/build-a-secure-and-trusted-execution-environment-based-on-nitro-enclave/)
+- [kms tool](https://github.com/aws/aws-nitro-enclaves-sdk-c)
+- [TON wallet contracts](https://github.com/toncenter/tonweb/blob/master/src/contract/wallet/WalletSources.md)
