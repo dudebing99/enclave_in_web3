@@ -36,7 +36,17 @@ func bindRequest(c *gin.Context, request proto.Message) error {
 }
 
 func respond(c *gin.Context, response proto.Message) {
-	c.String(http.StatusOK, utils.Marshal(response))
+	jsonBytes, err := protojson.MarshalOptions{
+		Multiline:       false, // 多行输出（更漂亮）
+		Indent:          "",    // 缩进格式
+		EmitUnpopulated: true,  // 输出未赋值字段（默认值）
+		UseProtoNames:   true,  // 使用 proto 原字段名（驼峰）
+		UseEnumNumbers:  true,  // 是否将枚举显示为数字（false 显示名字）
+	}.Marshal(response)
+
+	utils.CheckError(err)
+
+	c.String(http.StatusOK, string(jsonBytes))
 }
 
 // setResponseError assigns the Error field of the concrete response messages.
