@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math/big"
-	"strings"
 
 	"github.com/consensys/gnark-crypto/ecc/stark-curve/fr"
 )
@@ -15,13 +14,6 @@ import (
 // itself is never included in API responses.
 func EntropyID(entropy []byte) string {
 	sum := sha256.Sum256(entropy)
-	return hex.EncodeToString(sum[:])
-}
-
-// HDKeyID returns SHA-256(entropy_id || normalized_path) as a lower-case hex
-// string. entropy_id is fixed-length hex, so the concatenation is unambiguous.
-func HDKeyID(entropyID string, path DerivationPath) string {
-	sum := sha256.Sum256([]byte(strings.ToLower(entropyID) + path.String()))
 	return hex.EncodeToString(sum[:])
 }
 

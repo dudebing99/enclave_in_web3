@@ -58,25 +58,6 @@ func TestParseDerivationPath(t *testing.T) {
 	}
 }
 
-func TestHDKeyID(t *testing.T) {
-	path, err := ParseDerivationPath("m/44'/60'/0'/0/0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected := "ba9b4504ea84b81247350e368cec999c682e62d77140347c840a135e3e42c8ee"
-	if actual := HDKeyID("abc", path); actual != expected {
-		t.Fatalf("HDKeyID = %s, want %s", actual, expected)
-	}
-
-	// Entropy id is a fixed-length hex string, so the ID is stable across
-	// aliases after the path is normalized.
-	aliasPath, _ := ParseDerivationPath("44h/60H/0'/0/0")
-	aliasID := HDKeyID("ABC", aliasPath)
-	if aliasID != HDKeyID("abc", path) {
-		t.Fatal("HDKeyID should normalize entropy id and path")
-	}
-}
-
 func TestBIP32MasterXPub(t *testing.T) {
 	seed := mustDecodeHex("000102030405060708090a0b0c0d0e0f")
 	path, _ := ParseDerivationPath("m")

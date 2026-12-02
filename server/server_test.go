@@ -101,11 +101,6 @@ func TestGenerateAddressAndSign(t *testing.T) {
 	for chainIndex, chain := range chains.Supported() {
 		chain := chain
 		pathString := testPathForChain(chainIndex)
-		path, err := chains.ParseDerivationPath(pathString)
-		if err != nil {
-			t.Fatal(err)
-		}
-		expectedKeyID := chains.HDKeyID(entropyID, path)
 
 		t.Run(chain, func(t *testing.T) {
 			generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
@@ -130,9 +125,6 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			if address.GetAddress() == "" {
 				t.Fatal("empty address")
 			}
-			if address.GetKeyId() != expectedKeyID {
-				t.Fatalf("key id = %q, want %q", address.GetKeyId(), expectedKeyID)
-			}
 			if address.GetEntropyId() != entropyID {
 				t.Fatalf("entropy id = %q, want %q", address.GetEntropyId(), entropyID)
 			}
@@ -140,7 +132,7 @@ func TestGenerateAddressAndSign(t *testing.T) {
 				t.Fatalf("path = %q, want %q", address.GetDerivationPath(), pathString)
 			}
 
-			// The same entropy and path must return the same key and address.
+			// The same entropy and path must return the same address.
 			again, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
 				Chain:          chain,
 				EntropyId:      entropyID,
@@ -149,7 +141,8 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if again.GetAddress().GetKeyId() != address.GetKeyId() || again.GetAddress().GetAddress() != address.GetAddress() {
+			if again.GetAddress().GetAddress() != address.GetAddress() ||
+				again.GetAddress().GetPublicKey() != address.GetPublicKey() {
 				t.Fatal("HD address generation is not deterministic")
 			}
 
@@ -161,8 +154,10 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			}
 
 			signed, err := s.Sign(ctx, &pb.SignReq{
-				KeyId: address.GetKeyId(),
-				Data:  hex.EncodeToString(data),
+				Chain:          chain,
+				EntropyId:      entropyID,
+				DerivationPath: pathString,
+				Data:           hex.EncodeToString(data),
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -199,6 +194,9 @@ func TestGenerateAddressResponseOmitsPrivateKey(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "private_key") {
 		t.Fatalf("generate response must not expose private keys: %s", raw)
+	}
+	if strings.Contains(string(raw), "key_id") {
+		t.Fatalf("generate response must not expose key ids: %s", raw)
 	}
 	if !strings.Contains(string(raw), `"public_key"`) {
 		t.Fatalf("generate response should still expose public keys: %s", raw)
@@ -261,19 +259,47 @@ func TestGenerateAddressUnknownEntropy(t *testing.T) {
 	}
 }
 
-func TestSignWithPrivateKey(t *testing.T) {
+func TestSignDerivedKeyMatchesGeneratedAddress(t *testing.T) {
 	s := newTestServer()
 	ctx := context.Background()
-
-	keyPair, err := chains.Generate(chains.Solana)
+	entropyID := setTestEntropy(t, s)
+	pathString := "m/44'/60'/0'/0/0"
+	path, err := chains.ParseDerivationPath(pathString)
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: pathString,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seed, err := s.Keeper.GetSeed(entropyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateKey, err := chains.DeriveHDPrivateKey(chains.Ethereum, seed, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPair, err := chains.KeyPairFromPrivateKey(chains.Ethereum, privateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.EqualFold(keyPair.Address, generated.GetAddress().GetAddress()) {
+		t.Fatalf("derived address = %s, want %s", keyPair.Address, generated.GetAddress().GetAddress())
+	}
+
+	digest := sha256.Sum256([]byte("enclave-in-web3"))
 	signed, err := s.Sign(ctx, &pb.SignReq{
-		Chain:      chains.Solana,
-		PrivateKey: keyPair.PrivateKeyHex(),
-		Data:       hex.EncodeToString([]byte("hello")),
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: pathString,
+		Data:           hex.EncodeToString(digest[:]),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -281,8 +307,14 @@ func TestSignWithPrivateKey(t *testing.T) {
 	if signed.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
 		t.Fatalf("sign error: %v", signed.GetError())
 	}
-	if s.Keeper.Count() != 0 {
-		t.Fatalf("private-key signing should not store the key, keeper count = %d", s.Keeper.Count())
+
+	// Signing must use the same key that produced the address.
+	expected, err := chains.Sign(chains.Ethereum, privateKey, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signed.GetSignature() != hex.EncodeToString(expected) {
+		t.Fatal("on-demand signing did not use the derived key")
 	}
 }
 
@@ -291,7 +323,20 @@ func TestSignErrors(t *testing.T) {
 	ctx := context.Background()
 	entropyID := setTestEntropy(t, s)
 
-	notFound, err := s.Sign(ctx, &pb.SignReq{KeyId: "missing", Data: "00"})
+	missingKey, err := s.Sign(ctx, &pb.SignReq{Chain: chains.Ethereum, Data: "00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missingKey.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("expected invalid param for missing key source, got %v", missingKey.GetError())
+	}
+
+	notFound, err := s.Sign(ctx, &pb.SignReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      "missing",
+		DerivationPath: testDerivationPath,
+		Data:           hex.EncodeToString(make([]byte, 32)),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,33 +344,50 @@ func TestSignErrors(t *testing.T) {
 		t.Fatalf("expected key not found, got %v", notFound.GetError())
 	}
 
-	generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+	badPath, err := s.Sign(ctx, &pb.SignReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: "m/abc",
+		Data:           hex.EncodeToString(make([]byte, 32)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if badPath.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("expected invalid param for bad path, got %v", badPath.GetError())
+	}
+
+	badDigest, err := s.Sign(ctx, &pb.SignReq{
 		Chain:          chains.Bitcoin,
 		EntropyId:      entropyID,
 		DerivationPath: testDerivationPath,
+		Data:           "0102",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := generated.GetAddress()
-
-	mismatch, err := s.Sign(ctx, &pb.SignReq{
-		KeyId: address.GetKeyId(),
-		Chain: chains.Ethereum,
-		Data:  hex.EncodeToString(make([]byte, 32)),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mismatch.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
-		t.Fatalf("expected invalid param for chain mismatch, got %v", mismatch.GetError())
-	}
-
-	badDigest, err := s.Sign(ctx, &pb.SignReq{KeyId: address.GetKeyId(), Data: "0102"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if badDigest.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
 		t.Fatalf("expected invalid param for short digest, got %v", badDigest.GetError())
+	}
+}
+
+func TestSignReqRejectsCallerPrivateKey(t *testing.T) {
+	raw := []byte(`{"chain":"ethereum","private_key":"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20","data":"00"}`)
+	if err := (protojson.UnmarshalOptions{}).Unmarshal(raw, &pb.SignReq{}); err == nil {
+		t.Fatal("SignReq must not accept a caller supplied private_key")
+	}
+
+	// A gateway that silently drops unknown fields must still fail, because the
+	// request carries no entropy to derive a key from.
+	request := &pb.SignReq{}
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(raw, request); err != nil {
+		t.Fatal(err)
+	}
+	response, err := newTestServer().Sign(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("expected invalid param, got %v", response.GetError())
 	}
 }

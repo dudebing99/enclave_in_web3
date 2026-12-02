@@ -7,10 +7,11 @@
 
 `enclave_in_web3` 是一个 Go 服务对：
 
-- `cmd/keeper`：gRPC Keeper，运行在 AWS Nitro Enclave 中，负责注册 entropy、HD 派生地址、在内存中保管私钥、签名
+- `cmd/keeper`：gRPC Keeper，运行在 AWS Nitro Enclave 中，负责注册 entropy、HD 派生地址、按需派生私钥并签名
 - `cmd/client`：HTTP/JSON Gateway，对外提供 `/api/*`，通过 gRPC 调用 Keeper
 
-Keeper **没有持久化**：entropy、助记词、BIP39 seed 和私钥只在进程内存中，重启即丢失。任何改动都不能破坏这一前提。
+Keeper **没有持久化，也不保存私钥**：只有 entropy、助记词和 BIP39 seed 留在进程内存，重启即丢失；
+私钥在地址生成/签名请求内即时派生，用完即清除。任何改动都不能破坏这一前提。
 
 ## 2. 不可破坏的约束
 
@@ -21,7 +22,7 @@ Keeper **没有持久化**：entropy、助记词、BIP39 seed 和私钥只在进
    - 不把私钥、entropy、助记词、seed 写入文件、日志、错误信息、trace、metrics。
 2. **不恢复已删除的字段**
    - 不恢复 `hash` 字段，签名请求只接受 `data`。
-   - 不恢复 `is_ephemeral`，生成的密钥始终保存在 Keeper 内存。
+   - 不恢复 `is_ephemeral`；私钥不驻留，不允许重新引入密钥缓存。
 3. **传输层必须统一**
    - 所有 gRPC 监听和拨号必须经过 `transport/`。
    - 禁止在 `api/`、`server/`、`cmd/` 中直接 import `github.com/mdlayher/vsock`。
@@ -38,11 +39,14 @@ Keeper **没有持久化**：entropy、助记词、BIP39 seed 和私钥只在进
    - `Sign`
 7. **秘密不得离开 Keeper**
    - 任何接口都不得返回或记录私钥、entropy、助记词、seed。
-   - `GenerateAddress` 只返回 `key_id`、chain、address、public_key、entropy_id、derivation_path。
+   - `GenerateAddress` 只返回 chain、address、public_key、entropy_id、derivation_path。
 8. **HD 派生规则必须稳定**
    - `entropy_id = hex(SHA-256(entropy))`
-   - `key_id = hex(SHA-256(entropy_id || normalized_derivation_path))`
-   - 修改路径、key_id 或派生算法时必须同步更新 README 和已知向量测试。
+   - 修改路径规范或派生算法时必须同步更新 README 和已知向量测试。
+9. **私钥不驻留**
+   - Keeper 不保存私钥、不维护 key 列表；禁止恢复 `AddKey`/`Get` 之类的密钥注册或查询接口。
+   - `Sign` 只能通过 `chain + entropy_id + derivation_path` 即时派生；禁止接收调用方提供的私钥。
+   - 派生出的私钥必须在签名或地址生成后清零，不得写入缓存。
 
 ## 3. 环境与常用命令
 
@@ -132,7 +136,7 @@ cmd/keeper
 依赖方向要求：
 
 - `chains` 不得 import `api`、`server`、`key_manage`、`transport`
-- `key_manage` 可以 import `chains`，负责私钥、entropy 和 BIP39 seed 的内存保管
+- `key_manage` 可以 import `chains`，负责 entropy/BIP39 seed 的内存保管和按需派生
 - `api` 通过 `transport` 连接 Keeper，不直接依赖 vsock
 - `server` 只做协议转换、参数校验和错误映射
 - 地址编码、签名编码、HD 派生应留在 `chains/`，不要散落在 handler 中
@@ -204,7 +208,6 @@ go test ./...
 - `entropy` 固定 32 字节（64 个 hex 字符）；`entropy_id = hex(SHA-256(entropy))`
 - 先由 BIP39 生成 24 词助记词，再用 PBKDF2-HMAC-SHA512 派生 64 字节 seed；HD 派生使用该 seed
 - entropy、助记词、seed 都不得返回或打印
-- `key_id = hex(SHA-256(entropy_id || normalized_derivation_path))`
 - 路径接受 `m/44'/60'/0'/0/0`、`m/44h/60H/...` 或相对路径，内部统一规范化为 `m/...`
 - secp256k1：BIP32，允许硬化和非硬化组件
 - ed25519：SLIP-0010，所有组件必须硬化
@@ -212,7 +215,7 @@ go test ./...
 - Starknet：SLIP-0010 seed 映射为 Stark 标量，所有组件必须硬化
 - `GetLastHardenedPublicKey` 只支持 secp256k1，返回 BIP32 xpub、public_key、
   hardened_path、remaining_path
-- `key_id` 不包含 chain；同一 entropy/path 不能跨链复用
+- 不同链必须使用 coin type 不同的路径，否则会从同一 seed 派生出相同的私钥
 
 ### 签名输入
 
@@ -261,7 +264,7 @@ go test ./...
 - 每个行为变更都要有聚焦测试
 - 优先使用官方向量、规范向量，不要只做自签自验
 - 测试应覆盖错误路径：未知链、非法密钥、非法 payload 长度、key/entropy 不存在、非法路径
-- HD 测试必须覆盖：entropy_id、key_id、路径规范化、确定性、硬化规则、xpub 分割
+- HD 测试必须覆盖：entropy_id、路径规范化、确定性、硬化规则、xpub 分割、按需签名的私钥一致性
 - `tests/sign_test.go` 带 `exclude` 构建标签，需要本地 Ethereum 节点
   `127.0.0.1:8545`，不属于默认测试
 - HTTP 变更需要实际启动 keeper + client，并用 curl 验证
@@ -297,11 +300,11 @@ make protocol
 
 ## 11. 安全要求
 
-- 永不打印私钥、BIP39 seed、助记词、entropy、临时私钥
+- 永不打印私钥、BIP39 seed、助记词、entropy
 - 错误响应中不要包含私钥或 entropy 内容
 - 生产配置保持 `gateway.debug=false`
 - 地址生成响应不得包含私钥、entropy、助记词或 seed，也不得新增任何秘密导出接口
-- `private_key` 临时签名路径不得把私钥写入 Keeper
+- 签名接口不得接受调用方传入的私钥，也不得提供任何私钥导入接口
 - entropy 只允许以 entropy_id 形式出现在响应和日志中
 - Keeper gRPC 端口只应对 client 开放
 - 新增依赖时确认不会引入不必要的网络、遥测或密钥外传能力
@@ -337,6 +340,7 @@ make protocol
 - **Ultima 是 UChain 地址**：前缀由 `0x0f50` 决定，不是 Ethereum 地址。
 - **ed25519/Polkadot/Starknet 路径必须全硬化**：非硬化组件会被 SLIP-0010 拒绝。
 - **公钥导出只支持 secp256k1**：ed25519/sr25519/Starknet 没有 BIP32 公钥派生语义。
-- **key_id 不含 chain**：同一 entropy/path 跨链会冲突，业务必须使用 coin type 不同的路径。
+- **私钥不驻留**：签名每次从 seed 重新派生，深度越大耗时越高；不要为性能重新引入私钥缓存。
+- **签名不需要先注册 key**：`Sign` 用 `chain + entropy_id + derivation_path` 直接派生，禁止依赖地址生成接口的副作用。
 - **entropy 是 32 字节**：对应 64 个 hex 字符，不是 64 字节/128 hex。
 - **entropy、助记词、seed 都不是可查询资源**：不要新增返回这些秘密原文的接口。

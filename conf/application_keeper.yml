@@ -1,7 +1,3 @@
-keeper:
-  # 内存中最多保存的私钥数量
-  max-private-keys: 1000000
-
 transport:
   # auto | tcp | vsock
   # auto: tcp on macOS/Windows, vsock on Linux (Nitro Enclave)

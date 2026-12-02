@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -52,11 +51,12 @@ func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 	if _, err := chains.Normalize(req.GetChain()); err != nil {
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
-	if _, err := chains.ParseDerivationPath(req.GetDerivationPath()); err != nil {
+	path, err := chains.ParseDerivationPath(req.GetDerivationPath())
+	if err != nil {
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
-	key, err := s.Keeper.GenerateHDKey(req.GetChain(), req.GetEntropyId(), req.GetDerivationPath())
+	key, err := s.Keeper.DeriveKey(req.GetChain(), req.GetEntropyId(), path)
 	if err != nil {
 		if errors.Is(err, key_manage.ErrEntropyNotFound) {
 			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
@@ -64,16 +64,16 @@ func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 		log.Println("generate address error: ", err)
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
+	defer clear(key.PrivateKey)
 
 	return &pb.GenerateAddressRsp{
 		Error: okError(),
 		Address: &pb.Address{
-			KeyId:          key.KeyId,
 			Chain:          key.Chain,
 			Address:        key.Address,
-			PublicKey:      key.PublicKey,
-			EntropyId:      key.EntropyId,
-			DerivationPath: key.DerivationPath,
+			PublicKey:      key.PublicKeyHex(),
+			EntropyId:      strings.ToLower(strings.TrimSpace(req.GetEntropyId())),
+			DerivationPath: path.String(),
 		},
 	}, nil
 }
@@ -82,11 +82,12 @@ func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.Ge
 	if _, err := chains.Normalize(req.GetChain()); err != nil {
 		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
-	if _, err := chains.ParseDerivationPath(req.GetDerivationPath()); err != nil {
+	path, err := chains.ParseDerivationPath(req.GetDerivationPath())
+	if err != nil {
 		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
-	result, err := s.Keeper.LastHardenedPublicKey(req.GetChain(), req.GetEntropyId(), req.GetDerivationPath())
+	result, err := s.Keeper.LastHardenedPublicKey(req.GetChain(), req.GetEntropyId(), path)
 	if err != nil {
 		if errors.Is(err, key_manage.ErrEntropyNotFound) {
 			return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
@@ -98,7 +99,7 @@ func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.Ge
 		Error:          okError(),
 		Chain:          result.Chain,
 		EntropyId:      strings.ToLower(strings.TrimSpace(req.GetEntropyId())),
-		DerivationPath: result.Path.String(),
+		DerivationPath: path.String(),
 		HardenedPath:   result.HardenedPath,
 		RemainingPath:  result.RemainingPath,
 		PublicKey:      hex.EncodeToString(result.PublicKey),
@@ -107,52 +108,22 @@ func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.Ge
 }
 
 func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp, error) {
-	var (
-		chainName  string
-		privateKey []byte
-	)
+	chainName, err := chains.Normalize(req.GetChain())
+	if err != nil {
+		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
 
-	if req.GetPrivateKey() != "" {
-		// Private-key signing: the caller supplies the raw private key.
-		canonical, err := chains.Normalize(req.GetChain())
-		if err != nil {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
-		}
-		chainName = canonical
-
-		privateKey, err = decodeHex(req.GetPrivateKey())
-		if err != nil {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid private key: "+err.Error())}, nil
-		}
-	} else {
-		// Stored key signing: key id is required.
-		if req.GetKeyId() == "" {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "key_id or private_key is required")}, nil
-		}
-
-		key, err := s.Keeper.Get(req.GetKeyId())
-		if err != nil {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
-		}
-		chainName = key.Chain
-
-		if req.GetChain() != "" {
-			canonical, err := chains.Normalize(req.GetChain())
-			if err != nil {
-				return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
-			}
-			if canonical != key.Chain {
-				return &pb.SignRsp{
-					Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
-						fmt.Sprintf("key_id %s belongs to chain %s, not %s", key.KeyId, key.Chain, canonical)),
-				}, nil
-			}
-		}
-
-		privateKey, err = decodeHex(key.PrivateKey)
-		if err != nil {
-			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, "invalid stored private key")}, nil
-		}
+	// The keeper stores no private keys and accepts none from callers: the
+	// signing key is always derived from entropy for this request.
+	if req.GetEntropyId() == "" || req.GetDerivationPath() == "" {
+		return &pb.SignRsp{
+			Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+				"entropy_id and derivation_path are required"),
+		}, nil
+	}
+	path, err := chains.ParseDerivationPath(req.GetDerivationPath())
+	if err != nil {
+		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
 	data := req.GetData()
@@ -165,8 +136,11 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid data: "+err.Error())}, nil
 	}
 
-	signature, err := chains.Sign(chainName, privateKey, payload)
+	signature, err := s.Keeper.Sign(chainName, req.GetEntropyId(), path, payload)
 	if err != nil {
+		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
+		}
 		log.Println("sign error: ", err)
 		return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}

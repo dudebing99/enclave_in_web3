@@ -18,11 +18,9 @@ type SignController struct {
 func (controller *SignController) Setup() {
 	handle := controller.Router.Group("sign")
 	{
-		/*
-			① If the private key is stored in the keeper, use key_id.
-			② To sign without storing the key in the keeper, pass the raw
-			   private key in private_key together with chain.
-		*/
+		// The keeper stores no private keys: chain + entropy_id +
+		// derivation_path make it derive the key for this request.
+
 		handle.POST("", controller.sign)
 	}
 }
@@ -36,23 +34,23 @@ func (controller *SignController) sign(c *gin.Context) {
 		return
 	}
 
+	if _, err := chains.Normalize(request.GetChain()); err != nil {
+		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
+		return
+	}
+
+	if request.GetEntropyId() == "" || request.GetDerivationPath() == "" {
+		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM,
+			"entropy_id and derivation_path are required")
+		return
+	}
+	if _, err := chains.ParseDerivationPath(request.GetDerivationPath()); err != nil {
+		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
+		return
+	}
+
 	if request.GetData() == "" {
 		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "data is required")
-		return
-	}
-
-	if request.GetKeyId() == "" && request.GetPrivateKey() == "" {
-		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "key_id or private_key is required")
-		return
-	}
-
-	if request.GetChain() != "" {
-		if _, err := chains.Normalize(request.GetChain()); err != nil {
-			respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
-			return
-		}
-	} else if request.GetKeyId() == "" {
-		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "chain is required when private_key is used")
 		return
 	}
 

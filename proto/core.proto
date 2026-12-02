@@ -43,7 +43,7 @@ message HealthRsp {
 }
 
 message SetEntropyReq {
-  // Exactly 64 bytes, hex encoded (128 hex characters, optional 0x prefix).
+  // Exactly 32 bytes, hex encoded (64 hex characters, optional 0x prefix).
   string entropy = 1;
 }
 
@@ -54,8 +54,7 @@ message SetEntropyRsp {
 }
 
 message GenerateAddressReq {
-  // Chain name or alias: bitcoin, ethereum, solana, xrp, sui, aptos,
-  // polkadot, cosmos (alias atom), ton, tron.
+  // Chain name or alias. See README.md for the supported chains.
   string chain = 1;
   // Entropy id returned by SetEntropy.
   string entropy_id = 2;
@@ -64,14 +63,13 @@ message GenerateAddressReq {
 }
 
 message Address {
-  string key_id = 1;
-  string chain = 2;
-  string address = 3;
+  string chain = 1;
+  string address = 2;
   // Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
   // or sr25519 public key (32 bytes), hex encoded.
-  string public_key = 4;
-  string entropy_id = 5;
-  string derivation_path = 6;
+  string public_key = 3;
+  string entropy_id = 4;
+  string derivation_path = 5;
 }
 
 message GenerateAddressRsp {
@@ -103,14 +101,13 @@ message GetLastHardenedPublicKeyRsp {
 }
 
 message SignReq {
-  // Chain name or alias. Optional when key_id is used and the key is already
-  // stored in the keeper.
+  // Chain name or alias. Always required.
   string chain = 1;
-  // Key id returned by GenerateAddress.
-  string key_id = 2;
-  // Optional raw private key hex for direct signing. Takes precedence over
-  // key_id. chain is required when private_key is used.
-  string private_key = 3;
+  // Entropy id returned by SetEntropy. The keeper derives the signing key from
+  // it on demand; the derived key is never stored.
+  string entropy_id = 2;
+  // BIP32/SLIP-0010 derivation path of the signing key.
+  string derivation_path = 3;
   // Hex encoded payload. secp256k1 chains require a 32-byte digest;
   // ed25519/sr25519 chains sign the decoded bytes as-is.
   string data = 4;

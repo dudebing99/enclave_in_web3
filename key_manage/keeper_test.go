@@ -2,7 +2,9 @@ package key_manage
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -90,7 +92,11 @@ func TestEntropyToAddressFlowUsesBIP39(t *testing.T) {
 		t.Fatalf("keeper seed = %x", seed)
 	}
 
-	key, err := keeper.GenerateHDKey(chains.Ethereum, entropyID, "m/44'/60'/0'/0/0")
+	path, err := chains.ParseDerivationPath("m/44'/60'/0'/0/0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := keeper.DeriveKey(chains.Ethereum, entropyID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,9 +130,9 @@ func TestKeeperHDAddressMatchesDirectDerivation(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		key, err := keeper.GenerateHDKey(chain, entropyID, pathString)
+		key, err := keeper.DeriveKey(chain, entropyID, path)
 		if err != nil {
-			t.Fatalf("GenerateHDKey(%s): %v", chain, err)
+			t.Fatalf("DeriveKey(%s): %v", chain, err)
 		}
 
 		privateKey, err := chains.DeriveHDPrivateKey(chain, seed, path)
@@ -141,8 +147,68 @@ func TestKeeperHDAddressMatchesDirectDerivation(t *testing.T) {
 		if key.Address != direct.Address {
 			t.Fatalf("%s address: keeper=%s direct=%s", chain, key.Address, direct.Address)
 		}
-		if key.PublicKey != direct.PublicKeyHex() {
-			t.Fatalf("%s public key: keeper=%s direct=%s", chain, key.PublicKey, direct.PublicKeyHex())
+		if key.PublicKeyHex() != direct.PublicKeyHex() {
+			t.Fatalf("%s public key: keeper=%s direct=%s", chain, key.PublicKeyHex(), direct.PublicKeyHex())
 		}
+	}
+}
+
+func TestDeriveKeyUnknownEntropy(t *testing.T) {
+	keeper := NewKeeper()
+	path, err := chains.ParseDerivationPath("m/44'/60'/0'/0/0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := keeper.DeriveKey(chains.Ethereum, "missing", path); !errors.Is(err, ErrEntropyNotFound) {
+		t.Fatalf("expected ErrEntropyNotFound, got %v", err)
+	}
+	if _, err := keeper.Sign(chains.Ethereum, "missing", path, make([]byte, 32)); !errors.Is(err, ErrEntropyNotFound) {
+		t.Fatalf("expected ErrEntropyNotFound, got %v", err)
+	}
+}
+
+func TestSignDerivesKeyOnDemand(t *testing.T) {
+	keeper := NewKeeper()
+	entropy := make([]byte, 32)
+	entropyID, err := keeper.SetEntropy(entropy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := chains.ParseDerivationPath("m/44'/60'/0'/0/0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seed, err := keeper.GetSeed(entropyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateKey, err := chains.DeriveHDPrivateKey(chains.Ethereum, seed, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	digest := sha256.Sum256([]byte("enclave-in-web3"))
+	// Signing must work without a prior address generation call, because the
+	// keeper derives the key instead of looking it up.
+	signature, err := keeper.Sign(chains.Ethereum, entropyID, path, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := chains.Sign(chains.Ethereum, privateKey, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(signature, expected) {
+		t.Fatalf("signature = %x, want %x", signature, expected)
+	}
+
+	again, err := keeper.Sign(chains.Ethereum, entropyID, path, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(again, signature) {
+		t.Fatal("on-demand signing is not deterministic")
 	}
 }

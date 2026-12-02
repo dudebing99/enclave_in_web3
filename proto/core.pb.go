@@ -249,7 +249,7 @@ func (x *HealthRsp) GetChains() []string {
 
 type SetEntropyReq struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Exactly 64 bytes, hex encoded (128 hex characters, optional 0x prefix).
+	// Exactly 32 bytes, hex encoded (64 hex characters, optional 0x prefix).
 	Entropy       string `protobuf:"bytes,1,opt,name=entropy,proto3" json:"entropy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -347,8 +347,7 @@ func (x *SetEntropyRsp) GetEntropyId() string {
 
 type GenerateAddressReq struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Chain name or alias: bitcoin, ethereum, solana, xrp, sui, aptos,
-	// polkadot, cosmos (alias atom), ton, tron.
+	// Chain name or alias. See README.md for the supported chains.
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
 	// Entropy id returned by SetEntropy.
 	EntropyId string `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
@@ -411,14 +410,13 @@ func (x *GenerateAddressReq) GetDerivationPath() string {
 
 type Address struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
-	KeyId   string                 `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Chain   string                 `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
-	Address string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	Chain   string                 `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	Address string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
 	// Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
 	// or sr25519 public key (32 bytes), hex encoded.
-	PublicKey      string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	EntropyId      string `protobuf:"bytes,5,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
-	DerivationPath string `protobuf:"bytes,6,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	PublicKey      string `protobuf:"bytes,3,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	EntropyId      string `protobuf:"bytes,4,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	DerivationPath string `protobuf:"bytes,5,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -451,13 +449,6 @@ func (x *Address) ProtoReflect() protoreflect.Message {
 // Deprecated: Use Address.ProtoReflect.Descriptor instead.
 func (*Address) Descriptor() ([]byte, []int) {
 	return file_proto_core_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *Address) GetKeyId() string {
-	if x != nil {
-		return x.KeyId
-	}
-	return ""
 }
 
 func (x *Address) GetChain() string {
@@ -715,14 +706,13 @@ func (x *GetLastHardenedPublicKeyRsp) GetXpub() string {
 
 type SignReq struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Chain name or alias. Optional when key_id is used and the key is already
-	// stored in the keeper.
+	// Chain name or alias. Always required.
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
-	// Key id returned by GenerateAddress.
-	KeyId string `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	// Optional raw private key hex for direct signing. Takes precedence over
-	// key_id. chain is required when private_key is used.
-	PrivateKey string `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	// Entropy id returned by SetEntropy. The keeper derives the signing key from
+	// it on demand; the derived key is never stored.
+	EntropyId string `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	// BIP32/SLIP-0010 derivation path of the signing key.
+	DerivationPath string `protobuf:"bytes,3,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
 	// Hex encoded payload. secp256k1 chains require a 32-byte digest;
 	// ed25519/sr25519 chains sign the decoded bytes as-is.
 	Data          string `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
@@ -767,16 +757,16 @@ func (x *SignReq) GetChain() string {
 	return ""
 }
 
-func (x *SignReq) GetKeyId() string {
+func (x *SignReq) GetEntropyId() string {
 	if x != nil {
-		return x.KeyId
+		return x.EntropyId
 	}
 	return ""
 }
 
-func (x *SignReq) GetPrivateKey() string {
+func (x *SignReq) GetDerivationPath() string {
 	if x != nil {
-		return x.PrivateKey
+		return x.DerivationPath
 	}
 	return ""
 }
@@ -865,16 +855,15 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
 	"\n" +
 	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
-	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\xb7\x01\n" +
-	"\aAddress\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
-	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x18\n" +
-	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1d\n" +
+	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\xa0\x01\n" +
+	"\aAddress\x12\x14\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1d\n" +
 	"\n" +
-	"public_key\x18\x04 \x01(\tR\tpublicKey\x12\x1d\n" +
+	"public_key\x18\x03 \x01(\tR\tpublicKey\x12\x1d\n" +
 	"\n" +
-	"entropy_id\x18\x05 \x01(\tR\tentropyId\x12'\n" +
-	"\x0fderivation_path\x18\x06 \x01(\tR\x0ederivationPath\"b\n" +
+	"entropy_id\x18\x04 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x05 \x01(\tR\x0ederivationPath\"b\n" +
 	"\x12GenerateAddressRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12(\n" +
 	"\aaddress\x18\x02 \x01(\v2\x0e.proto.AddressR\aaddress\"{\n" +
@@ -893,12 +882,12 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x0eremaining_path\x18\x06 \x01(\tR\rremainingPath\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\a \x01(\tR\tpublicKey\x12\x12\n" +
-	"\x04xpub\x18\b \x01(\tR\x04xpub\"k\n" +
+	"\x04xpub\x18\b \x01(\tR\x04xpub\"{\n" +
 	"\aSignReq\x12\x14\n" +
-	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x15\n" +
-	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x1f\n" +
-	"\vprivate_key\x18\x03 \x01(\tR\n" +
-	"privateKey\x12\x12\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\tR\x04data\"K\n" +
 	"\aSignRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x1c\n" +
