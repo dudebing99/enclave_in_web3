@@ -341,6 +341,3 @@ make protocol
 - **ed25519/Polkadot/Starknet 路径必须全硬化**：非硬化组件会被 SLIP-0010 拒绝。
 - **公钥导出只支持 secp256k1**：ed25519/sr25519/Starknet 没有 BIP32 公钥派生语义。
 - **私钥不驻留**：签名每次从 seed 重新派生，深度越大耗时越高；不要为性能重新引入私钥缓存。
-- **签名不需要先注册 key**：`Sign` 用 `chain + entropy_id + derivation_path` 直接派生，禁止依赖地址生成接口的副作用。
-- **entropy 是 32 字节**：对应 64 个 hex 字符，不是 64 字节/128 hex。
-- **entropy、助记词、seed 都不是可查询资源**：不要新增返回这些秘密原文的接口。
