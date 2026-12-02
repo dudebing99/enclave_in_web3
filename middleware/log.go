@@ -68,9 +68,10 @@ func LoggerToFile() gin.HandlerFunc {
 		//responseBodySize := c.Writer.Size()
 		responseBody := writer.b.String()
 
-		// 日志格式
+		// 日志格式（entropy 等敏感字段在写日志前脱敏）
 		glog.Infof("| %s | %3d | %13v | %15s | %s | %s | %s -> %s\n",
-			requestId, statusCode, latencyTime, clientIP, reqMethod, reqUri, string(requestBody), responseBody,
+			requestId, statusCode, latencyTime, clientIP, reqMethod, reqUri,
+			redactRequestBody(c.Request.URL.Path, requestBody), responseBody,
 		)
 	}
 }

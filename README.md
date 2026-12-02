@@ -781,6 +781,7 @@ ENCLAVE_VSOCK_PORT=1024 \
 ## 安全模型
 
 - entropy、助记词和 BIP39 seed 只存在于 Keeper 进程内存，不写磁盘、不写数据库、不打日志
+- 访问日志在记录 `POST /api/entropy/set` 前把 `entropy` 字段替换为 `***`；无法解析的请求体直接丢弃，避免原文泄露
 - Keeper 不保存私钥：签名时按请求参数即时派生，调用返回后立即清零
 - Keeper 重启或崩溃后 entropy 和 seed 丢失，业务侧必须自行设计 entropy 备份方案
 - 地址生成响应不包含私钥、entropy、助记词或 seed，HTTP/gRPC 都无法导出 Keeper 内存中的秘密
@@ -807,7 +808,7 @@ ENCLAVE_VSOCK_PORT=1024 \
 
 ### 运维与安全限制
 
-- **访问日志**：`middleware.LoggerToFile` 记录完整请求体，`POST /api/entropy/set` 的 entropy 原文会进入 glog；生产启用前必须脱敏
+- **访问日志范围**：`/api/entropy/set` 的 entropy 已脱敏，但其他接口的完整请求体（含 `entropy_id`、`derivation_path`）仍会写入日志
 - **无内置认证与限流**：Keeper gRPC 依赖网络隔离（Enclave/安全组），Gateway 未内置限流
 - **entropy 无过期与容量上限**：内存只随注册数量增长，长期运行需业务侧控制
 - **单实例状态**：entropy 只存在单个 Keeper 进程内存，横向扩展需按业务分片路由
