@@ -247,20 +247,120 @@ func (x *HealthRsp) GetChains() []string {
 	return nil
 }
 
+type SetEntropyReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exactly 64 bytes, hex encoded (128 hex characters, optional 0x prefix).
+	Entropy       string `protobuf:"bytes,1,opt,name=entropy,proto3" json:"entropy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEntropyReq) Reset() {
+	*x = SetEntropyReq{}
+	mi := &file_proto_core_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEntropyReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEntropyReq) ProtoMessage() {}
+
+func (x *SetEntropyReq) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_core_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEntropyReq.ProtoReflect.Descriptor instead.
+func (*SetEntropyReq) Descriptor() ([]byte, []int) {
+	return file_proto_core_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SetEntropyReq) GetEntropy() string {
+	if x != nil {
+		return x.Entropy
+	}
+	return ""
+}
+
+type SetEntropyRsp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	// SHA-256(entropy), hex encoded.
+	EntropyId     string `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEntropyRsp) Reset() {
+	*x = SetEntropyRsp{}
+	mi := &file_proto_core_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEntropyRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEntropyRsp) ProtoMessage() {}
+
+func (x *SetEntropyRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_core_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEntropyRsp.ProtoReflect.Descriptor instead.
+func (*SetEntropyRsp) Descriptor() ([]byte, []int) {
+	return file_proto_core_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SetEntropyRsp) GetError() *Error {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+func (x *SetEntropyRsp) GetEntropyId() string {
+	if x != nil {
+		return x.EntropyId
+	}
+	return ""
+}
+
 type GenerateAddressReq struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Chain name or alias: bitcoin, ethereum, solana, xrp, sui, aptos,
 	// polkadot, cosmos (alias atom), ton, tron.
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
-	// Number of addresses to generate. Defaults to 1, capped at 100.
-	Number        uint32 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Entropy id returned by SetEntropy.
+	EntropyId string `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	// BIP32/SLIP-0010 derivation path, for example m/44'/60'/0'/0/0.
+	DerivationPath string `protobuf:"bytes,3,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GenerateAddressReq) Reset() {
 	*x = GenerateAddressReq{}
-	mi := &file_proto_core_proto_msgTypes[3]
+	mi := &file_proto_core_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -272,7 +372,7 @@ func (x *GenerateAddressReq) String() string {
 func (*GenerateAddressReq) ProtoMessage() {}
 
 func (x *GenerateAddressReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[3]
+	mi := &file_proto_core_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,7 +385,7 @@ func (x *GenerateAddressReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateAddressReq.ProtoReflect.Descriptor instead.
 func (*GenerateAddressReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{3}
+	return file_proto_core_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GenerateAddressReq) GetChain() string {
@@ -295,11 +395,18 @@ func (x *GenerateAddressReq) GetChain() string {
 	return ""
 }
 
-func (x *GenerateAddressReq) GetNumber() uint32 {
+func (x *GenerateAddressReq) GetEntropyId() string {
 	if x != nil {
-		return x.Number
+		return x.EntropyId
 	}
-	return 0
+	return ""
+}
+
+func (x *GenerateAddressReq) GetDerivationPath() string {
+	if x != nil {
+		return x.DerivationPath
+	}
+	return ""
 }
 
 type Address struct {
@@ -309,14 +416,16 @@ type Address struct {
 	Address string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
 	// Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
 	// or sr25519 public key (32 bytes), hex encoded.
-	PublicKey     string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PublicKey      string `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	EntropyId      string `protobuf:"bytes,5,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	DerivationPath string `protobuf:"bytes,6,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Address) Reset() {
 	*x = Address{}
-	mi := &file_proto_core_proto_msgTypes[4]
+	mi := &file_proto_core_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +437,7 @@ func (x *Address) String() string {
 func (*Address) ProtoMessage() {}
 
 func (x *Address) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[4]
+	mi := &file_proto_core_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +450,7 @@ func (x *Address) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Address.ProtoReflect.Descriptor instead.
 func (*Address) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{4}
+	return file_proto_core_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Address) GetKeyId() string {
@@ -372,17 +481,31 @@ func (x *Address) GetPublicKey() string {
 	return ""
 }
 
+func (x *Address) GetEntropyId() string {
+	if x != nil {
+		return x.EntropyId
+	}
+	return ""
+}
+
+func (x *Address) GetDerivationPath() string {
+	if x != nil {
+		return x.DerivationPath
+	}
+	return ""
+}
+
 type GenerateAddressRsp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	Addresses     []*Address             `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	Address       *Address               `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GenerateAddressRsp) Reset() {
 	*x = GenerateAddressRsp{}
-	mi := &file_proto_core_proto_msgTypes[5]
+	mi := &file_proto_core_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -394,7 +517,7 @@ func (x *GenerateAddressRsp) String() string {
 func (*GenerateAddressRsp) ProtoMessage() {}
 
 func (x *GenerateAddressRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[5]
+	mi := &file_proto_core_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -407,7 +530,7 @@ func (x *GenerateAddressRsp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateAddressRsp.ProtoReflect.Descriptor instead.
 func (*GenerateAddressRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{5}
+	return file_proto_core_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GenerateAddressRsp) GetError() *Error {
@@ -417,11 +540,177 @@ func (x *GenerateAddressRsp) GetError() *Error {
 	return nil
 }
 
-func (x *GenerateAddressRsp) GetAddresses() []*Address {
+func (x *GenerateAddressRsp) GetAddress() *Address {
 	if x != nil {
-		return x.Addresses
+		return x.Address
 	}
 	return nil
+}
+
+type GetLastHardenedPublicKeyReq struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Chain          string                 `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	EntropyId      string                 `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	DerivationPath string                 `protobuf:"bytes,3,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetLastHardenedPublicKeyReq) Reset() {
+	*x = GetLastHardenedPublicKeyReq{}
+	mi := &file_proto_core_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLastHardenedPublicKeyReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLastHardenedPublicKeyReq) ProtoMessage() {}
+
+func (x *GetLastHardenedPublicKeyReq) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_core_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLastHardenedPublicKeyReq.ProtoReflect.Descriptor instead.
+func (*GetLastHardenedPublicKeyReq) Descriptor() ([]byte, []int) {
+	return file_proto_core_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetLastHardenedPublicKeyReq) GetChain() string {
+	if x != nil {
+		return x.Chain
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyReq) GetEntropyId() string {
+	if x != nil {
+		return x.EntropyId
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyReq) GetDerivationPath() string {
+	if x != nil {
+		return x.DerivationPath
+	}
+	return ""
+}
+
+type GetLastHardenedPublicKeyRsp struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Error     *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	Chain     string                 `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
+	EntropyId string                 `protobuf:"bytes,3,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
+	// Requested derivation path.
+	DerivationPath string `protobuf:"bytes,4,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	// Prefix through the last hardened component.
+	HardenedPath string `protobuf:"bytes,5,opt,name=hardened_path,json=hardenedPath,proto3" json:"hardened_path,omitempty"`
+	// Non-hardened suffix relative to hardened_path.
+	RemainingPath string `protobuf:"bytes,6,opt,name=remaining_path,json=remainingPath,proto3" json:"remaining_path,omitempty"`
+	// Compressed secp256k1 public key at hardened_path.
+	PublicKey string `protobuf:"bytes,7,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// Standard BIP32 extended public key (xpub). The xpub already contains
+	// the chain code.
+	Xpub          string `protobuf:"bytes,8,opt,name=xpub,proto3" json:"xpub,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLastHardenedPublicKeyRsp) Reset() {
+	*x = GetLastHardenedPublicKeyRsp{}
+	mi := &file_proto_core_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLastHardenedPublicKeyRsp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLastHardenedPublicKeyRsp) ProtoMessage() {}
+
+func (x *GetLastHardenedPublicKeyRsp) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_core_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLastHardenedPublicKeyRsp.ProtoReflect.Descriptor instead.
+func (*GetLastHardenedPublicKeyRsp) Descriptor() ([]byte, []int) {
+	return file_proto_core_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetError() *Error {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetChain() string {
+	if x != nil {
+		return x.Chain
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetEntropyId() string {
+	if x != nil {
+		return x.EntropyId
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetDerivationPath() string {
+	if x != nil {
+		return x.DerivationPath
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetHardenedPath() string {
+	if x != nil {
+		return x.HardenedPath
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetRemainingPath() string {
+	if x != nil {
+		return x.RemainingPath
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *GetLastHardenedPublicKeyRsp) GetXpub() string {
+	if x != nil {
+		return x.Xpub
+	}
+	return ""
 }
 
 type SignReq struct {
@@ -443,7 +732,7 @@ type SignReq struct {
 
 func (x *SignReq) Reset() {
 	*x = SignReq{}
-	mi := &file_proto_core_proto_msgTypes[6]
+	mi := &file_proto_core_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +744,7 @@ func (x *SignReq) String() string {
 func (*SignReq) ProtoMessage() {}
 
 func (x *SignReq) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[6]
+	mi := &file_proto_core_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +757,7 @@ func (x *SignReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignReq.ProtoReflect.Descriptor instead.
 func (*SignReq) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{6}
+	return file_proto_core_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SignReq) GetChain() string {
@@ -509,7 +798,7 @@ type SignRsp struct {
 
 func (x *SignRsp) Reset() {
 	*x = SignRsp{}
-	mi := &file_proto_core_proto_msgTypes[7]
+	mi := &file_proto_core_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -521,7 +810,7 @@ func (x *SignRsp) String() string {
 func (*SignRsp) ProtoMessage() {}
 
 func (x *SignRsp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_core_proto_msgTypes[7]
+	mi := &file_proto_core_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -534,7 +823,7 @@ func (x *SignRsp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignRsp.ProtoReflect.Descriptor instead.
 func (*SignRsp) Descriptor() ([]byte, []int) {
-	return file_proto_core_proto_rawDescGZIP(), []int{7}
+	return file_proto_core_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SignRsp) GetError() *Error {
@@ -565,19 +854,46 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x12\n" +
 	"\x04echo\x18\x02 \x01(\tR\x04echo\x12\x12\n" +
 	"\x04time\x18\x03 \x01(\tR\x04time\x12\x16\n" +
-	"\x06chains\x18\x04 \x03(\tR\x06chains\"B\n" +
+	"\x06chains\x18\x04 \x03(\tR\x06chains\")\n" +
+	"\rSetEntropyReq\x12\x18\n" +
+	"\aentropy\x18\x01 \x01(\tR\aentropy\"R\n" +
+	"\rSetEntropyRsp\x12\"\n" +
+	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x02 \x01(\tR\tentropyId\"r\n" +
 	"\x12GenerateAddressReq\x12\x14\n" +
-	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\rR\x06number\"o\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\xb7\x01\n" +
 	"\aAddress\x12\x15\n" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
 	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x18\n" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1d\n" +
 	"\n" +
-	"public_key\x18\x04 \x01(\tR\tpublicKey\"f\n" +
+	"public_key\x18\x04 \x01(\tR\tpublicKey\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x05 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x06 \x01(\tR\x0ederivationPath\"b\n" +
 	"\x12GenerateAddressRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12,\n" +
-	"\taddresses\x18\x02 \x03(\v2\x0e.proto.AddressR\taddresses\"k\n" +
+	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12(\n" +
+	"\aaddress\x18\x02 \x01(\v2\x0e.proto.AddressR\aaddress\"{\n" +
+	"\x1bGetLastHardenedPublicKeyReq\x12\x14\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\x9e\x02\n" +
+	"\x1bGetLastHardenedPublicKeyRsp\x12\"\n" +
+	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x14\n" +
+	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x1d\n" +
+	"\n" +
+	"entropy_id\x18\x03 \x01(\tR\tentropyId\x12'\n" +
+	"\x0fderivation_path\x18\x04 \x01(\tR\x0ederivationPath\x12#\n" +
+	"\rhardened_path\x18\x05 \x01(\tR\fhardenedPath\x12%\n" +
+	"\x0eremaining_path\x18\x06 \x01(\tR\rremainingPath\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\a \x01(\tR\tpublicKey\x12\x12\n" +
+	"\x04xpub\x18\b \x01(\tR\x04xpub\"k\n" +
 	"\aSignReq\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x15\n" +
 	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12\x1f\n" +
@@ -594,10 +910,13 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x17ERROR_CODE_UNAUTHORIZED\x10\x03\x12\x1c\n" +
 	"\x18ERROR_CODE_INVALID_PARAM\x10\x04\x12\x1c\n" +
 	"\x18ERROR_CODE_KEY_NOT_FOUND\x10\x05\x12\x1e\n" +
-	"\x1aERROR_CODE_CALL_GRPC_ERROR\x10\x062\xaf\x01\n" +
+	"\x1aERROR_CODE_CALL_GRPC_ERROR\x10\x062\xcd\x02\n" +
 	"\x0eEnclaveService\x12,\n" +
-	"\x06Health\x12\x10.proto.HealthReq\x1a\x10.proto.HealthRsp\x12G\n" +
-	"\x0fGenerateAddress\x12\x19.proto.GenerateAddressReq\x1a\x19.proto.GenerateAddressRsp\x12&\n" +
+	"\x06Health\x12\x10.proto.HealthReq\x1a\x10.proto.HealthRsp\x128\n" +
+	"\n" +
+	"SetEntropy\x12\x14.proto.SetEntropyReq\x1a\x14.proto.SetEntropyRsp\x12G\n" +
+	"\x0fGenerateAddress\x12\x19.proto.GenerateAddressReq\x1a\x19.proto.GenerateAddressRsp\x12b\n" +
+	"\x18GetLastHardenedPublicKey\x12\".proto.GetLastHardenedPublicKeyReq\x1a\".proto.GetLastHardenedPublicKeyRsp\x12&\n" +
 	"\x04Sign\x12\x0e.proto.SignReq\x1a\x0e.proto.SignRspB\tZ\a./protob\x06proto3"
 
 var (
@@ -613,35 +932,45 @@ func file_proto_core_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_core_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_proto_core_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_proto_core_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_proto_core_proto_goTypes = []any{
-	(ErrorCode)(0),             // 0: proto.ErrorCode
-	(*Error)(nil),              // 1: proto.Error
-	(*HealthReq)(nil),          // 2: proto.HealthReq
-	(*HealthRsp)(nil),          // 3: proto.HealthRsp
-	(*GenerateAddressReq)(nil), // 4: proto.GenerateAddressReq
-	(*Address)(nil),            // 5: proto.Address
-	(*GenerateAddressRsp)(nil), // 6: proto.GenerateAddressRsp
-	(*SignReq)(nil),            // 7: proto.SignReq
-	(*SignRsp)(nil),            // 8: proto.SignRsp
+	(ErrorCode)(0),                      // 0: proto.ErrorCode
+	(*Error)(nil),                       // 1: proto.Error
+	(*HealthReq)(nil),                   // 2: proto.HealthReq
+	(*HealthRsp)(nil),                   // 3: proto.HealthRsp
+	(*SetEntropyReq)(nil),               // 4: proto.SetEntropyReq
+	(*SetEntropyRsp)(nil),               // 5: proto.SetEntropyRsp
+	(*GenerateAddressReq)(nil),          // 6: proto.GenerateAddressReq
+	(*Address)(nil),                     // 7: proto.Address
+	(*GenerateAddressRsp)(nil),          // 8: proto.GenerateAddressRsp
+	(*GetLastHardenedPublicKeyReq)(nil), // 9: proto.GetLastHardenedPublicKeyReq
+	(*GetLastHardenedPublicKeyRsp)(nil), // 10: proto.GetLastHardenedPublicKeyRsp
+	(*SignReq)(nil),                     // 11: proto.SignReq
+	(*SignRsp)(nil),                     // 12: proto.SignRsp
 }
 var file_proto_core_proto_depIdxs = []int32{
-	0, // 0: proto.Error.code:type_name -> proto.ErrorCode
-	1, // 1: proto.HealthRsp.error:type_name -> proto.Error
-	1, // 2: proto.GenerateAddressRsp.error:type_name -> proto.Error
-	5, // 3: proto.GenerateAddressRsp.addresses:type_name -> proto.Address
-	1, // 4: proto.SignRsp.error:type_name -> proto.Error
-	2, // 5: proto.EnclaveService.Health:input_type -> proto.HealthReq
-	4, // 6: proto.EnclaveService.GenerateAddress:input_type -> proto.GenerateAddressReq
-	7, // 7: proto.EnclaveService.Sign:input_type -> proto.SignReq
-	3, // 8: proto.EnclaveService.Health:output_type -> proto.HealthRsp
-	6, // 9: proto.EnclaveService.GenerateAddress:output_type -> proto.GenerateAddressRsp
-	8, // 10: proto.EnclaveService.Sign:output_type -> proto.SignRsp
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	0,  // 0: proto.Error.code:type_name -> proto.ErrorCode
+	1,  // 1: proto.HealthRsp.error:type_name -> proto.Error
+	1,  // 2: proto.SetEntropyRsp.error:type_name -> proto.Error
+	1,  // 3: proto.GenerateAddressRsp.error:type_name -> proto.Error
+	7,  // 4: proto.GenerateAddressRsp.address:type_name -> proto.Address
+	1,  // 5: proto.GetLastHardenedPublicKeyRsp.error:type_name -> proto.Error
+	1,  // 6: proto.SignRsp.error:type_name -> proto.Error
+	2,  // 7: proto.EnclaveService.Health:input_type -> proto.HealthReq
+	4,  // 8: proto.EnclaveService.SetEntropy:input_type -> proto.SetEntropyReq
+	6,  // 9: proto.EnclaveService.GenerateAddress:input_type -> proto.GenerateAddressReq
+	9,  // 10: proto.EnclaveService.GetLastHardenedPublicKey:input_type -> proto.GetLastHardenedPublicKeyReq
+	11, // 11: proto.EnclaveService.Sign:input_type -> proto.SignReq
+	3,  // 12: proto.EnclaveService.Health:output_type -> proto.HealthRsp
+	5,  // 13: proto.EnclaveService.SetEntropy:output_type -> proto.SetEntropyRsp
+	8,  // 14: proto.EnclaveService.GenerateAddress:output_type -> proto.GenerateAddressRsp
+	10, // 15: proto.EnclaveService.GetLastHardenedPublicKey:output_type -> proto.GetLastHardenedPublicKeyRsp
+	12, // 16: proto.EnclaveService.Sign:output_type -> proto.SignRsp
+	12, // [12:17] is the sub-list for method output_type
+	7,  // [7:12] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_proto_core_proto_init() }
@@ -655,7 +984,7 @@ func file_proto_core_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_core_proto_rawDesc), len(file_proto_core_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

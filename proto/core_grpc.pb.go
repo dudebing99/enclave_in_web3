@@ -19,20 +19,24 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EnclaveService_Health_FullMethodName          = "/proto.EnclaveService/Health"
-	EnclaveService_GenerateAddress_FullMethodName = "/proto.EnclaveService/GenerateAddress"
-	EnclaveService_Sign_FullMethodName            = "/proto.EnclaveService/Sign"
+	EnclaveService_Health_FullMethodName                   = "/proto.EnclaveService/Health"
+	EnclaveService_SetEntropy_FullMethodName               = "/proto.EnclaveService/SetEntropy"
+	EnclaveService_GenerateAddress_FullMethodName          = "/proto.EnclaveService/GenerateAddress"
+	EnclaveService_GetLastHardenedPublicKey_FullMethodName = "/proto.EnclaveService/GetLastHardenedPublicKey"
+	EnclaveService_Sign_FullMethodName                     = "/proto.EnclaveService/Sign"
 )
 
 // EnclaveServiceClient is the client API for EnclaveService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// EnclaveService exposes the two core keeper functions: address generation
-// and signing. Chain specific encodings are documented in README.md.
+// EnclaveService exposes HD address generation and signing. Chain specific
+// encodings are documented in README.md.
 type EnclaveServiceClient interface {
 	Health(ctx context.Context, in *HealthReq, opts ...grpc.CallOption) (*HealthRsp, error)
+	SetEntropy(ctx context.Context, in *SetEntropyReq, opts ...grpc.CallOption) (*SetEntropyRsp, error)
 	GenerateAddress(ctx context.Context, in *GenerateAddressReq, opts ...grpc.CallOption) (*GenerateAddressRsp, error)
+	GetLastHardenedPublicKey(ctx context.Context, in *GetLastHardenedPublicKeyReq, opts ...grpc.CallOption) (*GetLastHardenedPublicKeyRsp, error)
 	Sign(ctx context.Context, in *SignReq, opts ...grpc.CallOption) (*SignRsp, error)
 }
 
@@ -54,10 +58,30 @@ func (c *enclaveServiceClient) Health(ctx context.Context, in *HealthReq, opts .
 	return out, nil
 }
 
+func (c *enclaveServiceClient) SetEntropy(ctx context.Context, in *SetEntropyReq, opts ...grpc.CallOption) (*SetEntropyRsp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetEntropyRsp)
+	err := c.cc.Invoke(ctx, EnclaveService_SetEntropy_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *enclaveServiceClient) GenerateAddress(ctx context.Context, in *GenerateAddressReq, opts ...grpc.CallOption) (*GenerateAddressRsp, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GenerateAddressRsp)
 	err := c.cc.Invoke(ctx, EnclaveService_GenerateAddress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *enclaveServiceClient) GetLastHardenedPublicKey(ctx context.Context, in *GetLastHardenedPublicKeyReq, opts ...grpc.CallOption) (*GetLastHardenedPublicKeyRsp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLastHardenedPublicKeyRsp)
+	err := c.cc.Invoke(ctx, EnclaveService_GetLastHardenedPublicKey_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -78,11 +102,13 @@ func (c *enclaveServiceClient) Sign(ctx context.Context, in *SignReq, opts ...gr
 // All implementations must embed UnimplementedEnclaveServiceServer
 // for forward compatibility.
 //
-// EnclaveService exposes the two core keeper functions: address generation
-// and signing. Chain specific encodings are documented in README.md.
+// EnclaveService exposes HD address generation and signing. Chain specific
+// encodings are documented in README.md.
 type EnclaveServiceServer interface {
 	Health(context.Context, *HealthReq) (*HealthRsp, error)
+	SetEntropy(context.Context, *SetEntropyReq) (*SetEntropyRsp, error)
 	GenerateAddress(context.Context, *GenerateAddressReq) (*GenerateAddressRsp, error)
+	GetLastHardenedPublicKey(context.Context, *GetLastHardenedPublicKeyReq) (*GetLastHardenedPublicKeyRsp, error)
 	Sign(context.Context, *SignReq) (*SignRsp, error)
 	mustEmbedUnimplementedEnclaveServiceServer()
 }
@@ -97,8 +123,14 @@ type UnimplementedEnclaveServiceServer struct{}
 func (UnimplementedEnclaveServiceServer) Health(context.Context, *HealthReq) (*HealthRsp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Health not implemented")
 }
+func (UnimplementedEnclaveServiceServer) SetEntropy(context.Context, *SetEntropyReq) (*SetEntropyRsp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetEntropy not implemented")
+}
 func (UnimplementedEnclaveServiceServer) GenerateAddress(context.Context, *GenerateAddressReq) (*GenerateAddressRsp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GenerateAddress not implemented")
+}
+func (UnimplementedEnclaveServiceServer) GetLastHardenedPublicKey(context.Context, *GetLastHardenedPublicKeyReq) (*GetLastHardenedPublicKeyRsp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetLastHardenedPublicKey not implemented")
 }
 func (UnimplementedEnclaveServiceServer) Sign(context.Context, *SignReq) (*SignRsp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Sign not implemented")
@@ -142,6 +174,24 @@ func _EnclaveService_Health_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EnclaveService_SetEntropy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetEntropyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EnclaveServiceServer).SetEntropy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EnclaveService_SetEntropy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EnclaveServiceServer).SetEntropy(ctx, req.(*SetEntropyReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EnclaveService_GenerateAddress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GenerateAddressReq)
 	if err := dec(in); err != nil {
@@ -156,6 +206,24 @@ func _EnclaveService_GenerateAddress_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EnclaveServiceServer).GenerateAddress(ctx, req.(*GenerateAddressReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EnclaveService_GetLastHardenedPublicKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLastHardenedPublicKeyReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EnclaveServiceServer).GetLastHardenedPublicKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EnclaveService_GetLastHardenedPublicKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EnclaveServiceServer).GetLastHardenedPublicKey(ctx, req.(*GetLastHardenedPublicKeyReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -190,8 +258,16 @@ var EnclaveService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _EnclaveService_Health_Handler,
 		},
 		{
+			MethodName: "SetEntropy",
+			Handler:    _EnclaveService_SetEntropy_Handler,
+		},
+		{
 			MethodName: "GenerateAddress",
 			Handler:    _EnclaveService_GenerateAddress_Handler,
+		},
+		{
+			MethodName: "GetLastHardenedPublicKey",
+			Handler:    _EnclaveService_GetLastHardenedPublicKey_Handler,
 		},
 		{
 			MethodName: "Sign",

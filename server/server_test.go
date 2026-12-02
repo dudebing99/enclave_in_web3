@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -15,8 +16,36 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
+const testDerivationPath = "m/44'/60'/0'/0'"
+
+func testPathForChain(index int) string {
+	return fmt.Sprintf("m/44'/60'/0'/0'/%d'", index)
+}
+
 func newTestServer() *EnclaveServer {
 	return &EnclaveServer{Keeper: key_manage.NewKeeper()}
+}
+
+func testEntropy() []byte {
+	entropy := make([]byte, 32)
+	for i := range entropy {
+		entropy[i] = byte(i)
+	}
+	return entropy
+}
+
+func setTestEntropy(t *testing.T, s *EnclaveServer) string {
+	t.Helper()
+	response, err := s.SetEntropy(context.Background(), &pb.SetEntropyReq{
+		Entropy: hex.EncodeToString(testEntropy()),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
+		t.Fatalf("set entropy error: %v", response.GetError())
+	}
+	return response.GetEntropyId()
 }
 
 func TestHealth(t *testing.T) {
@@ -36,16 +65,53 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestSetEntropy(t *testing.T) {
+	s := newTestServer()
+	entropy := testEntropy()
+
+	response, err := s.SetEntropy(context.Background(), &pb.SetEntropyReq{
+		Entropy: "0x" + hex.EncodeToString(entropy),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
+		t.Fatalf("set entropy error: %v", response.GetError())
+	}
+	if response.GetEntropyId() != chains.EntropyID(entropy) {
+		t.Fatalf("entropy id = %q, want %q", response.GetEntropyId(), chains.EntropyID(entropy))
+	}
+
+	invalid, err := s.SetEntropy(context.Background(), &pb.SetEntropyReq{
+		Entropy: "0102",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if invalid.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("expected invalid param, got %v", invalid.GetError())
+	}
+}
+
 func TestGenerateAddressAndSign(t *testing.T) {
 	s := newTestServer()
 	ctx := context.Background()
+	entropyID := setTestEntropy(t, s)
 
-	for _, chain := range chains.Supported() {
+	for chainIndex, chain := range chains.Supported() {
 		chain := chain
+		pathString := testPathForChain(chainIndex)
+		path, err := chains.ParseDerivationPath(pathString)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectedKeyID := chains.HDKeyID(entropyID, path)
+
 		t.Run(chain, func(t *testing.T) {
 			generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
-				Chain:  chain,
-				Number: 1,
+				Chain:          chain,
+				EntropyId:      entropyID,
+				DerivationPath: pathString,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -53,16 +119,38 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			if generated.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
 				t.Fatalf("generate address error: %v", generated.GetError())
 			}
-			if len(generated.GetAddresses()) != 1 {
-				t.Fatalf("got %d addresses", len(generated.GetAddresses()))
-			}
 
-			address := generated.GetAddresses()[0]
+			address := generated.GetAddress()
+			if address == nil {
+				t.Fatal("empty address response")
+			}
 			if address.GetChain() != chain {
 				t.Fatalf("chain = %q, want %q", address.GetChain(), chain)
 			}
 			if address.GetAddress() == "" {
 				t.Fatal("empty address")
+			}
+			if address.GetKeyId() != expectedKeyID {
+				t.Fatalf("key id = %q, want %q", address.GetKeyId(), expectedKeyID)
+			}
+			if address.GetEntropyId() != entropyID {
+				t.Fatalf("entropy id = %q, want %q", address.GetEntropyId(), entropyID)
+			}
+			if address.GetDerivationPath() != pathString {
+				t.Fatalf("path = %q, want %q", address.GetDerivationPath(), pathString)
+			}
+
+			// The same entropy and path must return the same key and address.
+			again, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+				Chain:          chain,
+				EntropyId:      entropyID,
+				DerivationPath: pathString,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again.GetAddress().GetKeyId() != address.GetKeyId() || again.GetAddress().GetAddress() != address.GetAddress() {
+				t.Fatal("HD address generation is not deterministic")
 			}
 
 			message := []byte("enclave-in-web3")
@@ -91,8 +179,13 @@ func TestGenerateAddressAndSign(t *testing.T) {
 
 func TestGenerateAddressResponseOmitsPrivateKey(t *testing.T) {
 	s := newTestServer()
+	entropyID := setTestEntropy(t, s)
 
-	generated, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{Chain: chains.Ethereum})
+	generated, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: testDerivationPath,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +202,62 @@ func TestGenerateAddressResponseOmitsPrivateKey(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"public_key"`) {
 		t.Fatalf("generate response should still expose public keys: %s", raw)
+	}
+}
+
+func TestLastHardenedPublicKey(t *testing.T) {
+	s := newTestServer()
+	entropyID := setTestEntropy(t, s)
+	pathString := "m/44'/60'/0'/0/0"
+
+	response, err := s.GetLastHardenedPublicKey(context.Background(), &pb.GetLastHardenedPublicKeyReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: pathString,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
+		t.Fatalf("public key error: %v", response.GetError())
+	}
+	if response.GetHardenedPath() != "m/44'/60'/0'" {
+		t.Fatalf("hardened path = %q", response.GetHardenedPath())
+	}
+	if response.GetRemainingPath() != "0/0" {
+		t.Fatalf("remaining path = %q", response.GetRemainingPath())
+	}
+	if len(response.GetPublicKey()) != 66 {
+		t.Fatalf("public key length = %d", len(response.GetPublicKey()))
+	}
+	if !strings.HasPrefix(response.GetXpub(), "xpub") {
+		t.Fatalf("xpub = %q", response.GetXpub())
+	}
+
+	raw, err := protojson.MarshalOptions{
+		EmitUnpopulated: true,
+		UseProtoNames:   true,
+	}.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "chain_code") {
+		t.Fatalf("xpub response must not expose a separate chain_code: %s", raw)
+	}
+}
+
+func TestGenerateAddressUnknownEntropy(t *testing.T) {
+	s := newTestServer()
+	response, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      "missing",
+		DerivationPath: testDerivationPath,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND {
+		t.Fatalf("expected key not found, got %v", response.GetError())
 	}
 }
 
@@ -140,6 +289,7 @@ func TestSignWithPrivateKey(t *testing.T) {
 func TestSignErrors(t *testing.T) {
 	s := newTestServer()
 	ctx := context.Background()
+	entropyID := setTestEntropy(t, s)
 
 	notFound, err := s.Sign(ctx, &pb.SignReq{KeyId: "missing", Data: "00"})
 	if err != nil {
@@ -149,11 +299,15 @@ func TestSignErrors(t *testing.T) {
 		t.Fatalf("expected key not found, got %v", notFound.GetError())
 	}
 
-	generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{Chain: chains.Bitcoin})
+	generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		Chain:          chains.Bitcoin,
+		EntropyId:      entropyID,
+		DerivationPath: testDerivationPath,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	address := generated.GetAddresses()[0]
+	address := generated.GetAddress()
 
 	mismatch, err := s.Sign(ctx, &pb.SignReq{
 		KeyId: address.GetKeyId(),

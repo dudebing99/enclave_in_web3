@@ -13,8 +13,14 @@ func Setup(router *gin.Engine) {
 	sign := api.SignController{Router: router_}
 	sign.Setup()
 
+	entropy := api.EntropyController{Router: router_}
+	entropy.Setup()
+
 	address := api.AddressController{Router: router_}
 	address.Setup()
+
+	hd := api.HDController{Router: router_}
+	hd.Setup()
 
 	health := api.HealthController{Router: router_}
 	health.Setup()

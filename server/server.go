@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"enclave_in_web3/chains"
 	"enclave_in_web3/key_manage"
 	pb "enclave_in_web3/proto"
-	"enclave_in_web3/utils"
 )
 
 // EnclaveServer implements the keeper gRPC service.
@@ -29,38 +29,80 @@ func (s *EnclaveServer) Health(ctx context.Context, req *pb.HealthReq) (*pb.Heal
 	}, nil
 }
 
-func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
-	chain, err := chains.Normalize(req.GetChain())
+func (s *EnclaveServer) SetEntropy(ctx context.Context, req *pb.SetEntropyReq) (*pb.SetEntropyRsp, error) {
+	entropy, err := decodeHex(req.GetEntropy())
 	if err != nil {
+		return &pb.SetEntropyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "invalid entropy: "+err.Error())}, nil
+	}
+	if len(entropy) != 32 {
+		return &pb.SetEntropyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "entropy must be exactly 32 bytes")}, nil
+	}
+
+	entropyID, err := s.Keeper.SetEntropy(entropy)
+	if err != nil {
+		return &pb.SetEntropyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
+	return &pb.SetEntropyRsp{
+		Error:     okError(),
+		EntropyId: entropyID,
+	}, nil
+}
+
+func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
+	if _, err := chains.Normalize(req.GetChain()); err != nil {
+		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
+	if _, err := chains.ParseDerivationPath(req.GetDerivationPath()); err != nil {
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
-	number := req.GetNumber()
-	if number == 0 {
-		number = 1
-	} else if number > utils.MaxNumberInNewAddress {
-		number = utils.MaxNumberInNewAddress
-	}
-
-	addresses := make([]*pb.Address, 0, number)
-	for i := uint32(0); i < number; i++ {
-		key, err := s.Keeper.Generate(chain)
-		if err != nil {
-			log.Println("generate address error: ", err)
-			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INTERNAL_ERROR, err.Error())}, nil
+	key, err := s.Keeper.GenerateHDKey(req.GetChain(), req.GetEntropyId(), req.GetDerivationPath())
+	if err != nil {
+		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
 		}
-
-		addresses = append(addresses, &pb.Address{
-			KeyId:     key.KeyId,
-			Chain:     key.Chain,
-			Address:   key.Address,
-			PublicKey: key.PublicKey,
-		})
+		log.Println("generate address error: ", err)
+		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
 
 	return &pb.GenerateAddressRsp{
-		Error:     okError(),
-		Addresses: addresses,
+		Error: okError(),
+		Address: &pb.Address{
+			KeyId:          key.KeyId,
+			Chain:          key.Chain,
+			Address:        key.Address,
+			PublicKey:      key.PublicKey,
+			EntropyId:      key.EntropyId,
+			DerivationPath: key.DerivationPath,
+		},
+	}, nil
+}
+
+func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.GetLastHardenedPublicKeyReq) (*pb.GetLastHardenedPublicKeyRsp, error) {
+	if _, err := chains.Normalize(req.GetChain()); err != nil {
+		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
+	if _, err := chains.ParseDerivationPath(req.GetDerivationPath()); err != nil {
+		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
+
+	result, err := s.Keeper.LastHardenedPublicKey(req.GetChain(), req.GetEntropyId(), req.GetDerivationPath())
+	if err != nil {
+		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+			return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
+		}
+		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+	}
+
+	return &pb.GetLastHardenedPublicKeyRsp{
+		Error:          okError(),
+		Chain:          result.Chain,
+		EntropyId:      strings.ToLower(strings.TrimSpace(req.GetEntropyId())),
+		DerivationPath: result.Path.String(),
+		HardenedPath:   result.HardenedPath,
+		RemainingPath:  result.RemainingPath,
+		PublicKey:      hex.EncodeToString(result.PublicKey),
+		Xpub:           result.XPub,
 	}, nil
 }
 

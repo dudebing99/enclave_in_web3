@@ -4,12 +4,15 @@
 ![CodeQL](https://github.com/dudebing99/enclave_in_web3/actions/workflows/codeql.yml/badge.svg)
 ![Docker Image](https://github.com/dudebing99/enclave_in_web3/actions/workflows/docker-image.yml/badge.svg)
 
-面向 Web3 场景的 **Nitro Enclave 多链密钥服务**，提供两个核心能力：
+面向 Web3 场景的 **Nitro Enclave 多链 HD 密钥服务**，提供：
 
-1. **生成地址**：为 15 条公链生成私钥、公钥和地址，私钥只保存在 Keeper 进程内存中
-2. **离线签名**：使用 Keeper 内存中的私钥，或调用方传入的临时私钥完成签名
+1. **注册 HD entropy**：接收 32 字节 BIP39 entropy，返回 `SHA-256(entropy)` 得到的 `entropy_id`
+2. **通过 HD 生成地址**：根据 `entropy_id` 和派生路径生成 15 条公链的地址
+3. **导出最后硬化派生公钥**：返回 BIP32 `xpub`、公钥和 chain code，业务侧可自行推导非硬化子地址
+4. **离线签名**：使用 Keeper 内存中的 HD 私钥，或调用方传入的临时私钥完成签名
 
-> Keeper 不做任何私钥持久化。进程重启后内存中的密钥会全部丢失，业务侧需要自行保存加密后的私钥或密钥备份。
+> Keeper 不做任何私钥或 entropy 持久化。进程重启后内存中的密钥和 entropy 会全部丢失。
+> API 永远不会返回 entropy 或私钥。
 
 ---
 
@@ -17,6 +20,7 @@
 
 - [功能特性](#功能特性)
 - [支持的公链](#支持的公链)
+- [HD 派生约定](#hd-派生约定)
 - [系统架构](#系统架构)
 - [快速开始](#快速开始)
 - [配置说明](#配置说明)
@@ -32,12 +36,13 @@
 
 ## 功能特性
 
+- **BIP39 助记词**：32 字节 entropy 生成 24 词助记词，再派生 64 字节 BIP39 seed
+- **确定性 HD 地址**：`entropy_id + derivation_path` 确定性地生成 `key_id` 和地址
 - **多链统一接口**：地址生成与签名使用同一套 HTTP/gRPC 协议，通过 `chain` 区分公链
-- **私钥不出内存**：Keeper 不落盘、不打印、不持久化私钥
-- **双网络层**：macOS/非 Linux 自动使用 TCP；Linux Enclave 环境使用 vsock；支持环境变量强制覆盖
-- **HTTP + gRPC**：业务侧通过 HTTP/JSON 接入，client 与 keeper 之间使用 gRPC
-- **可校验的链实现**：地址格式、签名编码和已知向量均有单元测试覆盖
-- **部署友好**：提供 client/keeper Dockerfile 与 Nitro Enclave 构建、启动说明
+- **BIP32 公钥导出**：secp256k1 链可获取最后硬化层 `xpub`，业务服务自行派生地址
+- **私钥不出内存**：Keeper 不落盘、不打印、不持久化私钥和 entropy
+- **双网络层**：macOS/非 Linux 自动 TCP；Linux Enclave 使用 vsock；支持环境变量覆盖
+- **可校验实现**：BIP32/SLIP-0010 已知向量、地址格式、签名编码均有单元测试
 
 ## 支持的公链
 
@@ -71,9 +76,9 @@
 ### 私钥与公钥格式
 
 - secp256k1：私钥 32 字节，公钥 33 字节压缩格式
-- ed25519：私钥 32 字节，公钥 32 字节
-- Polkadot sr25519：私钥 32 字节 mini secret（也接受 64 字节 secret），公钥 32 字节
-- Starknet：私钥 32 字节标量（必须小于 Stark 曲线阶），公钥 32 字节 x 坐标
+- ed25519：私钥 32 字节 seed，公钥 32 字节
+- Polkadot sr25519：私钥 32 字节 mini secret，公钥 32 字节
+- Starknet：私钥 32 字节标量，公钥 32 字节 x 坐标
 
 ### 链特定说明
 
@@ -88,6 +93,63 @@
   重新编码。
 - **XRP**：只支持经典地址（classic address），不包含 X-address 标签。
 
+## HD 派生约定
+
+### entropy 与 ID
+
+- `entropy` 必须是 **32 字节**（256 bit），请求中使用十六进制字符串（64 个 hex 字符，可带 `0x` 前缀）
+- `entropy_id = hex(SHA-256(entropy_bytes))`
+- `mnemonic = BIP39(entropy)`，32 字节 entropy 生成 24 词英文助记词
+- `seed = PBKDF2-HMAC-SHA512(mnemonic, "mnemonic", 2048)`，得到 64 字节 BIP39 seed，passphrase 为空
+- 所有 HD 派生都使用这个 BIP39 seed，而不是直接使用 entropy
+- Keeper 只在内存中保存 seed；API 只返回 `entropy_id`，永远不会返回 entropy、助记词或 seed
+
+### 派生路径
+
+支持的路径格式：
+
+```text
+m
+m/44'/60'/0'/0/0
+m/44h/60H/0'/0/0
+44'/60'/0'/0/0
+```
+
+规范化后统一为 `m/...`，硬化标记统一为 `'`。路径组件必须小于 `2^31`。
+
+### key_id
+
+```text
+key_id = hex(SHA-256(entropy_id_hex || normalized_derivation_path))
+```
+
+`entropy_id` 是固定长度 hex 字符串，因此直接拼接无歧义。
+
+> `key_id` 不包含 `chain`。同一 `entropy_id + 派生路径` 只能对应一个链的地址。
+> 请使用包含 coin type 的 BIP44 路径，避免不同链复用同一路径导致 key_id 冲突。
+
+### 各曲线派生规则
+
+| 曲线/链 | 规则 |
+| --- | --- |
+| secp256k1（BTC、BCH、ETH、XRP、Cosmos、TRON、Ultima） | BIP32，可包含硬化/非硬化组件 |
+| ed25519（Algorand、Solana、Stellar、Sui、Aptos、TON） | SLIP-0010，**所有路径组件必须硬化** |
+| Polkadot sr25519 | SLIP-0010 派生出的 32 字节 seed 作为 sr25519 mini secret，**所有组件必须硬化** |
+| Starknet | SLIP-0010 派生出的 seed 映射为 Stark 标量，**所有组件必须硬化** |
+
+### 最后硬化派生公钥
+
+`GetLastHardenedPublicKey` 只对 **secp256k1 链**开放，返回路径中最后一个硬化节点处的
+BIP32 extended public key：
+
+- `hardened_path`：包含最后一个硬化组件的路径前缀
+- `remaining_path`：剩余的非硬化路径，例如 `0/0`
+- `public_key`：33 字节压缩公钥
+- `xpub`：标准 BIP32 xpub
+
+业务服务可以使用 `xpub + remaining_path` 自行推导非硬化子公钥和地址，无需把私钥交给
+应用层。
+
 ## 系统架构
 
 ```text
@@ -99,7 +161,9 @@ enclave-client（gateway）
    ▼
 enclave-keeper（Nitro Enclave）
    │
-   └── 私钥：仅进程内存，无持久化
+   ├── entropy：仅进程内存
+   ├── 私钥：仅进程内存
+   └── HD 派生：BIP32 / SLIP-0010
 ```
 
 ### 组件
@@ -107,12 +171,12 @@ enclave-keeper（Nitro Enclave）
 | 组件 | 说明 |
 | --- | --- |
 | `cmd/client` | HTTP 网关，对外暴露 `/api/*`，内部通过 gRPC 调用 keeper |
-| `cmd/keeper` | gRPC Keeper，负责密钥生成、内存保管和签名 |
+| `cmd/keeper` | gRPC Keeper，负责 entropy、HD 密钥生成、内存保管和签名 |
 | `api/` | Gin HTTP handler 与 keeper gRPC client |
 | `router/` | HTTP 路由注册 |
 | `server/` | gRPC 服务实现 |
-| `key_manage/` | 内存私钥保管箱 |
-| `chains/` | 各公链地址编码、密钥生成、签名实现 |
+| `key_manage/` | 内存私钥与 entropy 保管箱 |
+| `chains/` | 地址编码、签名、BIP32/SLIP-0010 派生 |
 | `transport/` | TCP/vsock 选择、监听和拨号 |
 | `proto/` | gRPC 协议与生成代码 |
 | `config/` | YAML 配置与环境变量覆盖 |
@@ -125,7 +189,7 @@ enclave-keeper（Nitro Enclave）
 | macOS / Windows / 非 Linux | TCP |
 | Linux | vsock（面向 Nitro Enclave） |
 
-可通过环境变量强制覆盖：
+环境变量优先级高于 YAML：
 
 | 环境变量 | 说明 | 默认值 |
 | --- | --- | --- |
@@ -159,7 +223,7 @@ make all
 
 ### 本地运行（TCP）
 
-macOS 默认自动使用 TCP，无需额外环境变量：
+macOS 默认自动使用 TCP：
 
 ```bash
 # 终端 1：启动 Keeper，监听 127.0.0.1:1024
@@ -175,7 +239,7 @@ go run ./cmd/client -config conf/application_client.yml
 curl http://localhost:10000/api/health -s | jq
 ```
 
-在 Linux 上本地调试时，建议显式强制 TCP：
+Linux 本地调试建议显式强制 TCP：
 
 ```bash
 ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
@@ -185,23 +249,65 @@ ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
   go run ./cmd/client -config conf/application_client.yml
 ```
 
-> 如果 1024 端口在 Linux 上受权限限制，可把两端都改为
-> `ENCLAVE_TCP_ADDR=127.0.0.1:11024`。
+> 如果 1024 端口受权限限制，可把两端都改为 `ENCLAVE_TCP_ADDR=127.0.0.1:11024`。
 
-### 生成地址
+### 1. 设置 entropy
+
+```bash
+curl http://localhost:10000/api/entropy/set -X POST \
+  -d '{"entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"}' \
+  -s | jq
+```
+
+```json
+{
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
+}
+```
+
+### 2. 通过 HD 生成地址
 
 ```bash
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"ethereum","number":1}' -s | jq
+  -d '{
+    "chain":"ethereum",
+    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
+  }' -s | jq
 ```
 
-### 签名
+`key_id` 由 `SHA-256(entropy_id || derivation_path)` 计算，相同输入始终得到相同地址。
+
+### 3. 获取最后硬化派生公钥
+
+适用于 secp256k1 链。以 Ethereum 路径 `m/44'/60'/0'/0/0` 为例：
+
+```bash
+curl http://localhost:10000/api/address/last_hardened_public_key -X POST \
+  -d '{
+    "chain":"ethereum",
+    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
+  }' -s | jq
+```
+
+响应中：
+
+- `hardened_path = "m/44'/60'/0'"`
+- `remaining_path = "0/0"`
+- 应用层用 `xpub + 0/0` 自行推导地址
+
+### 4. 签名
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
   -d '{
     "chain":"ethereum",
-    "key_id":"<generate 返回的 key_id>",
+    "key_id":"<address 响应中的 key_id>",
     "data":"<32 字节 digest 的 hex>"
   }' -s | jq
 ```
@@ -258,32 +364,13 @@ transport:
 | `transport.vsock-cid` | vsock 模式下 Enclave CID |
 | `transport.vsock-port` | vsock 端口 |
 
-环境变量优先级高于 YAML 配置。
-
 ## HTTP API
 
 默认监听 `0.0.0.0:10000`，请求和响应均为 JSON。
 
-### 通用响应格式
-
-成功：
-
-```json
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  }
-}
-```
-
-失败时 `error.code` 为非 0，业务字段仍会保留默认值。
-
 ### 健康检查
 
 `GET /api/health` 或 `POST /api/health`
-
-响应中的 `chains` 是 Keeper 当前支持的全部链，按字母排序。
 
 ```bash
 curl http://localhost:10000/api/health -s | jq
@@ -317,17 +404,45 @@ curl http://localhost:10000/api/health -s | jq
 }
 ```
 
-POST 可以携带 `echo`：
+POST 可携带 `echo`，GET 可通过 `?echo=hello` 传入。
+
+### 设置 entropy
+
+`POST /api/entropy/set`
+
+请求参数：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `entropy` | string | 是 | 32 字节 entropy 的十六进制字符串，64 个 hex 字符，可带 `0x` 前缀 |
+
+响应字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `entropy_id` | `hex(SHA-256(entropy))`，后续地址生成使用 |
+
+请求示例：
 
 ```bash
-curl http://localhost:10000/api/health -X POST -d '{"echo":"hello"}' -s | jq
+curl http://localhost:10000/api/entropy/set -X POST \
+  -d '{"entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"}' \
+  -s | jq
 ```
 
-GET 也可以通过查询参数传入：
+响应示例：
 
-```bash
-curl 'http://localhost:10000/api/health?echo=hello' -s | jq
+```json
+{
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
+}
 ```
+
+> 响应和日志中都不会出现 entropy 原文。
 
 ### 生成地址
 
@@ -338,24 +453,31 @@ curl 'http://localhost:10000/api/health?echo=hello' -s | jq
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `chain` | string | 是 | 链名称或别名，见[支持的公链](#支持的公链) |
-| `number` | uint32 | 否 | 生成数量，默认 1，最大 100 |
+| `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
+| `derivation_path` | string | 是 | 派生路径，例如 `m/44'/60'/0'/0/0` |
 
 响应字段：
 
 | 字段 | 说明 |
 | --- | --- |
-| `addresses[].key_id` | 密钥 ID，后续签名使用 |
-| `addresses[].chain` | 规范化后的链名称 |
-| `addresses[].address` | 链地址 |
-| `addresses[].public_key` | 公钥 hex |
+| `address.key_id` | `hex(SHA-256(entropy_id \|\| derivation_path))` |
+| `address.chain` | 规范化后的链名称 |
+| `address.address` | 链地址 |
+| `address.public_key` | 公钥 hex |
+| `address.entropy_id` | 请求使用的 entropy id |
+| `address.derivation_path` | 规范化后的派生路径 |
 
-> 响应中不包含私钥。私钥只保存在 Keeper 进程内存中，仅用于签名。
+> 响应中不包含私钥，也不包含 entropy。私钥只保存在 Keeper 进程内存中，仅用于签名。
 
-示例：
+完整示例（以下请求和响应均为实际运行结果）：
 
 ```bash
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"ethereum","number":1}' -s | jq
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": \"m/44'/60'/0'/0/0\"
+  }" -s | jq
 ```
 
 ```json
@@ -364,30 +486,94 @@ curl http://localhost:10000/api/address/generate -X POST \
     "code": 0,
     "msg": "ok"
   },
-  "addresses": [
-    {
-      "key_id": "5ed24411-76fc-4ea7-9887-a8f00df8f01b",
-      "chain": "ethereum",
-      "address": "0x5Cd6476FF61e5d6792ca3b973ce33764faa871A0",
-      "public_key": "03..."
-    }
-  ]
+  "address": {
+    "key_id": "4a4e464fdfa62e594a9296388e26b0484c572752f2bd1b710167c9723420cca9",
+    "chain": "ethereum",
+    "address": "0xF9297b542BDb5DA50C364f9AE4Cbe1F3933bA40F",
+    "public_key": "036fa76e9b04454619d94f15cc0ea3b9df3c5b76f077186ea59bb638095f6ecaea",
+    "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+    "derivation_path": "m/44'/60'/0'/0/0"
+  }
 }
 ```
+
+说明：
+
+- `key_id` 只由 `entropy_id` 和规范化后的 `derivation_path` 决定
+- 相同 `entropy_id + derivation_path` 重复请求会返回相同地址
+- 不同链请使用包含对应 coin type 的路径，避免 `key_id` 跨链冲突
+- 响应中不会返回私钥或 entropy
 
 生成其他链地址：
 
 ```bash
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"btc"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"bch"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"algo"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"dot"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"xlm"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"strk"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ton"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"trx"}' -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ultima"}' -s | jq
+# secp256k1：路径可以包含非硬化组件
+curl http://localhost:10000/api/address/generate -X POST \
+  -d '{"chain":"btc","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/0'\''/0'\''/0/0"}' -s | jq
+
+# ed25519 / Polkadot / Starknet：所有组件必须硬化
+curl http://localhost:10000/api/address/generate -X POST \
+  -d '{"chain":"solana","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/501'\''/0'\''/0'\''"}' -s | jq
+
+curl http://localhost:10000/api/address/generate -X POST \
+  -d '{"chain":"ton","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/607'\''/0'\''"}' -s | jq
 ```
+
+> 同一 `entropy_id + derivation_path` 只能对应一个链。不同链请使用包含 coin type 的路径。
+
+### 获取最后硬化派生公钥
+
+`POST /api/address/last_hardened_public_key`
+
+兼容路径：`POST /api/hd/last_hardened_public_key`
+
+仅支持 secp256k1 链（Bitcoin、Bitcoin Cash、Ethereum、XRP、Cosmos、TRON、Ultima）。
+
+请求参数：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `chain` | string | 是 | secp256k1 链名称或别名 |
+| `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
+| `derivation_path` | string | 是 | 完整派生路径 |
+
+响应字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `hardened_path` | 包含最后一个硬化组件的路径前缀 |
+| `remaining_path` | 剩余非硬化路径，例如 `0/0` |
+| `public_key` | 33 字节压缩 secp256k1 公钥 |
+| `xpub` | 标准 BIP32 extended public key |
+
+示例：
+
+```bash
+curl http://localhost:10000/api/address/last_hardened_public_key -X POST \
+  -d '{
+    "chain":"ethereum",
+    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
+  }' -s | jq
+```
+
+```json
+{
+  "error": {
+    "code": 0,
+    "msg": "ok"
+  },
+  "chain": "ethereum",
+  "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+  "derivation_path": "m/44'/60'/0'/0/0",
+  "hardened_path": "m/44'/60'/0'",
+  "remaining_path": "0/0",
+  "public_key": "03...",
+  "xpub": "xpub6..."
+}
+```
+
+应用层可以使用 `xpub` 和 `remaining_path` 自行做非硬化公钥派生，再按链规则编码地址。
 
 ### 签名
 
@@ -414,7 +600,7 @@ curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ultima"}'
 curl http://localhost:10000/api/sign -X POST \
   -d '{
     "chain":"ethereum",
-    "key_id":"<key_id>",
+    "key_id":"4a4e464fdfa62e594a9296388e26b0484c572752f2bd1b710167c9723420cca9",
     "data":"0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"
   }' -s | jq
 ```
@@ -466,8 +652,8 @@ curl http://localhost:10000/api/sign -X POST \
 | 1 | `ERROR_CODE_UNKNOWN` | 未知错误 |
 | 2 | `ERROR_CODE_INTERNAL_ERROR` | Keeper 内部错误 |
 | 3 | `ERROR_CODE_UNAUTHORIZED` | 未授权 |
-| 4 | `ERROR_CODE_INVALID_PARAM` | 参数错误 |
-| 5 | `ERROR_CODE_KEY_NOT_FOUND` | `key_id` 不存在 |
+| 4 | `ERROR_CODE_INVALID_PARAM` | 参数错误、路径错误、HD 派生不支持 |
+| 5 | `ERROR_CODE_KEY_NOT_FOUND` | key_id 或 entropy_id 不存在 |
 | 6 | `ERROR_CODE_CALL_GRPC_ERROR` | 调用 Keeper gRPC 失败 |
 
 错误示例：
@@ -476,9 +662,9 @@ curl http://localhost:10000/api/sign -X POST \
 {
   "error": {
     "code": 5,
-    "msg": "key id: b16a2659-a332-4293-9604-a8d1b3f879a3 not found"
+    "msg": "entropy not found: 630dcd..."
   },
-  "signature": ""
+  "address": null
 }
 ```
 
@@ -491,7 +677,10 @@ HTTP 响应头包含 `Request-Id`，可结合 client 日志追踪请求。
 ```proto
 service EnclaveService {
   rpc Health(HealthReq) returns (HealthRsp);
+  rpc SetEntropy(SetEntropyReq) returns (SetEntropyRsp);
   rpc GenerateAddress(GenerateAddressReq) returns (GenerateAddressRsp);
+  rpc GetLastHardenedPublicKey(GetLastHardenedPublicKeyReq)
+      returns (GetLastHardenedPublicKeyRsp);
   rpc Sign(SignReq) returns (SignRsp);
 }
 ```
@@ -499,7 +688,9 @@ service EnclaveService {
 | 方法 | 说明 |
 | --- | --- |
 | `Health` | 健康检查，返回 Keeper 支持的链列表 |
-| `GenerateAddress` | 生成地址，返回 `key_id`、地址和公钥，不返回私钥 |
+| `SetEntropy` | 注册 32 字节 BIP39 entropy，返回 entropy_id |
+| `GenerateAddress` | 通过 entropy_id + 派生路径生成地址 |
+| `GetLastHardenedPublicKey` | 返回最后硬化层 BIP32 公钥/xpub |
 | `Sign` | 使用 `key_id` 或临时 `private_key` 签名 |
 
 修改 proto 后重新生成代码：
@@ -519,13 +710,13 @@ protoc --go_out=. --go-grpc_out=. ./proto/core.proto
 ```text
 .
 ├── api/            # HTTP handler 与 gRPC client 封装
-├── chains/         # 多链地址、密钥、签名实现
+├── chains/         # 多链地址、签名、BIP32/SLIP-0010 派生
 ├── cmd/
 │   ├── client/     # HTTP gateway
 │   └── keeper/     # gRPC keeper
 ├── config/         # 配置加载
 ├── conf/           # YAML 配置样例
-├── key_manage/     # 内存私钥保管箱
+├── key_manage/     # 内存私钥与 entropy 保管箱
 ├── middleware/     # Gin 中间件
 ├── proto/          # gRPC 协议与生成代码
 ├── router/         # 路由注册
@@ -556,6 +747,14 @@ go test ./chains ./server ./transport
 make benchmark
 ```
 
+### HD 相关测试
+
+- `chains/hd_test.go` 包含 BIP32 官方向量、SLIP-0010 官方向量、路径解析、key_id 计算
+- `TestXPubDerivedAddressMatchesDirectAddress` 使用 `xpub + remaining_path` 做公钥派生，并与私钥直接派生得到的地址逐链对比
+- `key_manage/keeper_test.go` 覆盖 entropy → BIP39 助记词 → seed → 直接派生地址，以及 Keeper 生成地址与直接派生地址的一致性
+- `server/server_test.go` 覆盖 entropy 注册、HD 地址确定性、最后硬化公钥、签名
+- 新增链或修改 HD 规则时，必须补充已知向量测试
+
 ### 新增公链
 
 1. 在 `chains/chains.go` 注册链名、别名和 `supported` 列表
@@ -563,22 +762,11 @@ make benchmark
    `PublicKeyFromPrivateKey` / `Sign` / `addressFor`
 3. 在 `chains/<chain>.go` 实现地址编码和签名编码
 4. 在 `chains/chains_test.go` 增加地址格式、可重现性、已知向量、签名验签测试
-5. 更新 README 的链表和示例
-6. 执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
+5. 在 `chains/hd.go` 增加该链的 HD 派生规则
+6. 更新 README 的链表和示例
+7. 执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
 
 详细规范见 [AGENTS.md](AGENTS.md)。
-
-### 端到端调试
-
-启动 keeper 和 client 后，至少验证：
-
-```bash
-curl http://localhost:10000/api/health -s | jq
-curl http://localhost:10000/api/address/generate -X POST -d '{"chain":"ethereum"}' -s | jq
-curl http://localhost:10000/api/sign -X POST -d '{"chain":"ethereum","key_id":"<id>","data":"<digest>"}' -s | jq
-```
-
-如果 10000 或 1024 端口被占用，可使用临时配置和 `ENCLAVE_TCP_ADDR` 切换端口。
 
 ## Nitro Enclave 部署
 
@@ -616,29 +804,35 @@ ENCLAVE_VSOCK_PORT=1024 \
 
 ## 安全模型
 
-- 私钥只存在于 Keeper 进程内存，不写磁盘、不写数据库、不打日志
-- Keeper 重启或崩溃后密钥丢失，业务侧必须自行设计密钥备份方案
-- 地址生成响应不包含私钥，HTTP/gRPC 都无法导出 Keeper 内存中的私钥
+- entropy、助记词、BIP39 seed 和私钥只存在于 Keeper 进程内存，不写磁盘、不写数据库、不打日志
+- Keeper 重启或崩溃后 entropy 和密钥丢失，业务侧必须自行设计备份方案
+- 地址生成响应不包含私钥、entropy、助记词或 seed，HTTP/gRPC 都无法导出 Keeper 内存中的秘密
 - 使用 `private_key` 直接签名时，Keeper 不保存该私钥，调用方需自行安全保管
 - 建议只对业务网络暴露 client 的 HTTP 端口，Keeper gRPC 端口只对 client 开放
 - 建议在 Enclave 前增加白名单、限流、审计日志；生产上线前进行独立安全审计
 
 ## 已知限制
 
+- **HD 公钥导出**：只有 secp256k1 链支持 BIP32 公钥派生；ed25519、Polkadot、Starknet 只能通过 Keeper 派生私钥/地址
+- **硬化路径**：ed25519、Polkadot、Starknet 的所有派生路径组件必须硬化
+- **Polkadot HD**：使用 SLIP-0010 seed 作为 sr25519 mini secret，不使用 Substrate soft/hard junction 语法
+- **Starknet HD**：使用 SLIP-0010 seed 映射为 Stark 标量，不是 EIP-2645；生产使用前请确认派生规则
+- **BIP39 passphrase**：当前实现使用空 passphrase；需要 passphrase 的场景要扩展 API
+- **key_id 不含 chain**：同一 entropy/path 不能复用于不同链，请使用 coin type 不同的路径
 - **TON**：地址按 wallet v4r2 生成；其他钱包版本地址不同
-- **Starknet**：账户地址依赖固定的 OpenZeppelin class hash 和 salt，使用其他账户实现时需调整
+- **Starknet**：账户地址依赖固定 OpenZeppelin class hash 和 salt，使用其他账户实现时需调整
 - **XRP**：只支持经典地址，不包含 X-address 标签
 - **Cosmos**：默认 HRP 为 `cosmos`，其他 Cosmos SDK 链需重新编码
 - **Bitcoin Cash**：输出 CashAddr 格式，不返回 legacy 地址
 - **Ultima**：使用 UChain 主网地址前缀，其他网络需调整
-- **secp256k1 链**：签名输入必须是 32 字节 digest，服务不会替你计算链特定的消息哈希
+- **secp256k1 链**：签名输入必须是 32 字节 digest，服务不会替你计算链特定消息哈希
 
 ## 贡献
 
 - 开发前阅读 [AGENTS.md](AGENTS.md)，遵守密钥安全和接口约束
 - 新增/修改链实现时，同步补充已知向量测试和 README
 - 提交前执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
-- 不要在代码、日志、测试数据中提交真实私钥
+- 不要在代码、日志、测试数据中提交真实 entropy 或私钥
 
 ## 许可证
 
@@ -647,9 +841,10 @@ ENCLAVE_VSOCK_PORT=1024 \
 ## 参考资料
 
 - [vsock in Go](https://github.com/mdlayher/vsock)
+- [BIP32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki)
+- [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md)
 - [Nitro Enclaves CLI](https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave-cli-install.html)
 - [Hello Enclave](https://docs.aws.amazon.com/enclaves/latest/user/getting-started.html)
 - [aws-nitro-enclaves-samples](https://github.com/aws/aws-nitro-enclaves-samples)
 - [部署 Nitro Enclave 示例环境并结合 KMS 管理私钥](https://github.com/hxhwing/Nitro-Enclave-Demo)
-- [基于 Nitro Enclave 构建安全可信执行环境](https://aws.amazon.com/cn/blogs/china/build-a-secure-and-trusted-execution-environment-based-on-nitro-enclave/)
 - [TON wallet contracts](https://github.com/toncenter/tonweb/blob/master/src/contract/wallet/WalletSources.md)

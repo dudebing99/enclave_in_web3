@@ -12,6 +12,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/mdlayher/vsock v1.2.1
 	github.com/spf13/viper v1.18.2
+	github.com/tyler-smith/go-bip39 v1.1.0
 	github.com/vedhavyas/go-subkey/v2 v2.0.0
 	golang.org/x/crypto v0.36.0
 	golang.org/x/sys v0.31.0

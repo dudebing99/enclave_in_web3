@@ -5,12 +5,11 @@ import (
 
 	"enclave_in_web3/chains"
 	pb "enclave_in_web3/proto"
-	"enclave_in_web3/utils"
 
 	"github.com/gin-gonic/gin"
 )
 
-// AddressController exposes address generation.
+// AddressController exposes HD address generation.
 type AddressController struct {
 	Router *gin.RouterGroup
 }
@@ -36,11 +35,9 @@ func (controller *AddressController) generateAddress(c *gin.Context) {
 		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
 		return
 	}
-
-	if request.GetNumber() == 0 {
-		request.Number = 1
-	} else if request.GetNumber() > utils.MaxNumberInNewAddress {
-		request.Number = utils.MaxNumberInNewAddress
+	if _, err := chains.ParseDerivationPath(request.GetDerivationPath()); err != nil {
+		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
+		return
 	}
 
 	conn, err := dialKeeper()

@@ -4,11 +4,14 @@ package proto;
 
 option go_package = "./proto";
 
-// EnclaveService exposes the two core keeper functions: address generation
-// and signing. Chain specific encodings are documented in README.md.
+// EnclaveService exposes HD address generation and signing. Chain specific
+// encodings are documented in README.md.
 service EnclaveService {
   rpc Health(HealthReq) returns (HealthRsp);
+  rpc SetEntropy(SetEntropyReq) returns (SetEntropyRsp);
   rpc GenerateAddress(GenerateAddressReq) returns (GenerateAddressRsp);
+  rpc GetLastHardenedPublicKey(GetLastHardenedPublicKeyReq)
+      returns (GetLastHardenedPublicKeyRsp);
   rpc Sign(SignReq) returns (SignRsp);
 }
 
@@ -39,12 +42,25 @@ message HealthRsp {
   repeated string chains = 4;
 }
 
+message SetEntropyReq {
+  // Exactly 64 bytes, hex encoded (128 hex characters, optional 0x prefix).
+  string entropy = 1;
+}
+
+message SetEntropyRsp {
+  Error error = 1;
+  // SHA-256(entropy), hex encoded.
+  string entropy_id = 2;
+}
+
 message GenerateAddressReq {
   // Chain name or alias: bitcoin, ethereum, solana, xrp, sui, aptos,
   // polkadot, cosmos (alias atom), ton, tron.
   string chain = 1;
-  // Number of addresses to generate. Defaults to 1, capped at 100.
-  uint32 number = 2;
+  // Entropy id returned by SetEntropy.
+  string entropy_id = 2;
+  // BIP32/SLIP-0010 derivation path, for example m/44'/60'/0'/0/0.
+  string derivation_path = 3;
 }
 
 message Address {
@@ -54,11 +70,36 @@ message Address {
   // Compressed secp256k1 public key (33 bytes), ed25519 public key (32 bytes)
   // or sr25519 public key (32 bytes), hex encoded.
   string public_key = 4;
+  string entropy_id = 5;
+  string derivation_path = 6;
 }
 
 message GenerateAddressRsp {
   Error error = 1;
-  repeated Address addresses = 2;
+  Address address = 2;
+}
+
+message GetLastHardenedPublicKeyReq {
+  string chain = 1;
+  string entropy_id = 2;
+  string derivation_path = 3;
+}
+
+message GetLastHardenedPublicKeyRsp {
+  Error error = 1;
+  string chain = 2;
+  string entropy_id = 3;
+  // Requested derivation path.
+  string derivation_path = 4;
+  // Prefix through the last hardened component.
+  string hardened_path = 5;
+  // Non-hardened suffix relative to hardened_path.
+  string remaining_path = 6;
+  // Compressed secp256k1 public key at hardened_path.
+  string public_key = 7;
+  // Standard BIP32 extended public key (xpub). The xpub already contains
+  // the chain code.
+  string xpub = 8;
 }
 
 message SignReq {

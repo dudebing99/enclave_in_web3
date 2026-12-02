@@ -53,7 +53,11 @@ func respond(c *gin.Context, response proto.Message) {
 func setResponseError(response proto.Message, code pb.ErrorCode, message string) {
 	err := &pb.Error{Code: code, Msg: message}
 	switch rsp := response.(type) {
+	case *pb.SetEntropyRsp:
+		rsp.Error = err
 	case *pb.GenerateAddressRsp:
+		rsp.Error = err
+	case *pb.GetLastHardenedPublicKeyRsp:
 		rsp.Error = err
 	case *pb.SignRsp:
 		rsp.Error = err

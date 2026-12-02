@@ -7,18 +7,18 @@
 
 `enclave_in_web3` 是一个 Go 服务对：
 
-- `cmd/keeper`：gRPC Keeper，运行在 AWS Nitro Enclave 中，负责生成地址、在内存中保管私钥、签名
+- `cmd/keeper`：gRPC Keeper，运行在 AWS Nitro Enclave 中，负责注册 entropy、HD 派生地址、在内存中保管私钥、签名
 - `cmd/client`：HTTP/JSON Gateway，对外提供 `/api/*`，通过 gRPC 调用 Keeper
 
-Keeper **没有持久化**：私钥只在进程内存中，重启即丢失。任何改动都不能破坏这一前提。
+Keeper **没有持久化**：entropy、助记词、BIP39 seed 和私钥只在进程内存中，重启即丢失。任何改动都不能破坏这一前提。
 
 ## 2. 不可破坏的约束
 
 以下规则优先级高于普通代码风格：
 
-1. **私钥不落盘**
-   - 不进行本地密钥存储。
-   - 不把私钥写入文件、日志、错误信息、trace、metrics。
+1. **秘密不落盘**
+   - 不进行本地密钥或 entropy 存储。
+   - 不把私钥、entropy、助记词、seed 写入文件、日志、错误信息、trace、metrics。
 2. **不恢复已删除的字段**
    - 不恢复 `hash` 字段，签名请求只接受 `data`。
    - 不恢复 `is_ephemeral`，生成的密钥始终保存在 Keeper 内存。
@@ -30,12 +30,19 @@ Keeper **没有持久化**：私钥只在进程内存中，重启即丢失。任
    - `HealthRsp.chains`、测试和文档不能各自维护一份硬编码列表。
 5. **链名必须规范化**
    - 任何外部输入的链名都必须先经过 `chains.Normalize`。
-6. **公开接口保持三个 RPC**
+6. **公开接口保持五个 RPC**
    - `Health`
+   - `SetEntropy`
    - `GenerateAddress`
+   - `GetLastHardenedPublicKey`
    - `Sign`
-7. **私钥不得离开 Keeper**
-   - 任何接口都不得返回或记录私钥。
+7. **秘密不得离开 Keeper**
+   - 任何接口都不得返回或记录私钥、entropy、助记词、seed。
+   - `GenerateAddress` 只返回 `key_id`、chain、address、public_key、entropy_id、derivation_path。
+8. **HD 派生规则必须稳定**
+   - `entropy_id = hex(SHA-256(entropy))`
+   - `key_id = hex(SHA-256(entropy_id || normalized_derivation_path))`
+   - 修改路径、key_id 或派生算法时必须同步更新 README 和已知向量测试。
 
 ## 3. 环境与常用命令
 
@@ -125,10 +132,10 @@ cmd/keeper
 依赖方向要求：
 
 - `chains` 不得 import `api`、`server`、`key_manage`、`transport`
-- `key_manage` 可以 import `chains`
+- `key_manage` 可以 import `chains`，负责私钥、entropy 和 BIP39 seed 的内存保管
 - `api` 通过 `transport` 连接 Keeper，不直接依赖 vsock
 - `server` 只做协议转换、参数校验和错误映射
-- 地址编码、签名编码应留在 `chains/`，不要散落在 handler 中
+- 地址编码、签名编码、HD 派生应留在 `chains/`，不要散落在 handler 中
 - 新增公共工具前先检查 `utils/` 是否已有实现
 
 ## 6. 代码规范
@@ -142,6 +149,7 @@ cmd/keeper
 - Starknet 使用 `gnark-crypto`；不要为单个地址编码引入新的链 SDK
 - 不手工修改生成文件：`proto/core.pb.go`、`proto/core_grpc.pb.go`
 - 生成的 proto 文件会提交到仓库；修改 `core.proto` 后必须通过 `make protocol` 重新生成
+- HD 相关修改必须使用 BIP32/SLIP-0010 官方向量或明确的项目规则测试
 
 ## 7. 新增公链清单
 
@@ -159,23 +167,28 @@ cmd/keeper
    - `PublicKeyFromPrivateKey`
    - `Sign`
    - `addressFor`
-3. 在 `chains/<chain>.go` 实现地址编码：
+3. 在 `chains/hd.go` 增加该链的 HD 派生规则：
+   - secp256k1 使用 BIP32
+   - ed25519 使用 SLIP-0010，路径必须全硬化
+   - Polkadot/Starknet 使用项目约定的 seed 映射
+4. 在 `chains/<chain>.go` 实现地址编码：
    - 只做编码/哈希，不访问网络
    - 输入长度和错误信息明确
-4. 在 `chains/chains_test.go` 增加：
+5. 在 `chains/chains_test.go` 增加：
    - 地址格式断言
    - 从私钥派生地址的可重现性
    - 已知向量（有官方/规范向量时优先使用）
    - 签名验签
-5. 更新 `README.md`：
+   - 通过 `chains.DeriveHDPrivateKey` 的确定性测试
+6. 更新 `README.md`：
    - 链表格
    - 签名输入约定
    - 地址/签名格式
    - 必要的示例
-6. 如果新增的是 secp256k1 链：
+7. 如果新增的是 secp256k1 链：
    - 明确是 DER、65 字节 `R||S||V` 还是 64 字节 `R||S`
    - 不要静默复用 Ethereum 的默认分支
-7. 执行完整验证：
+8. 执行完整验证：
 
 ```bash
 gofmt -w $(find . -name '*.go' -not -path './vendor/*' -not -path './.gomodcache/*' -not -path './.gocache/*')
@@ -185,6 +198,21 @@ go test ./...
 ```
 
 ## 8. 各链实现约定
+
+### HD 派生
+
+- `entropy` 固定 32 字节（64 个 hex 字符）；`entropy_id = hex(SHA-256(entropy))`
+- 先由 BIP39 生成 24 词助记词，再用 PBKDF2-HMAC-SHA512 派生 64 字节 seed；HD 派生使用该 seed
+- entropy、助记词、seed 都不得返回或打印
+- `key_id = hex(SHA-256(entropy_id || normalized_derivation_path))`
+- 路径接受 `m/44'/60'/0'/0/0`、`m/44h/60H/...` 或相对路径，内部统一规范化为 `m/...`
+- secp256k1：BIP32，允许硬化和非硬化组件
+- ed25519：SLIP-0010，所有组件必须硬化
+- Polkadot：SLIP-0010 seed 作为 sr25519 mini secret，所有组件必须硬化
+- Starknet：SLIP-0010 seed 映射为 Stark 标量，所有组件必须硬化
+- `GetLastHardenedPublicKey` 只支持 secp256k1，返回 BIP32 xpub、public_key、
+  hardened_path、remaining_path
+- `key_id` 不包含 chain；同一 entropy/path 不能跨链复用
 
 ### 签名输入
 
@@ -232,7 +260,8 @@ go test ./...
 
 - 每个行为变更都要有聚焦测试
 - 优先使用官方向量、规范向量，不要只做自签自验
-- 测试应覆盖错误路径：未知链、非法密钥、非法 payload 长度、key 不存在
+- 测试应覆盖错误路径：未知链、非法密钥、非法 payload 长度、key/entropy 不存在、非法路径
+- HD 测试必须覆盖：entropy_id、key_id、路径规范化、确定性、硬化规则、xpub 分割
 - `tests/sign_test.go` 带 `exclude` 构建标签，需要本地 Ethereum 节点
   `127.0.0.1:8545`，不属于默认测试
 - HTTP 变更需要实际启动 keeper + client，并用 curl 验证
@@ -260,6 +289,7 @@ make protocol
 - `server/`
 - `api/`
 - `router/`（如 HTTP 路径变化）
+- `key_manage/`（如 entropy/HD 行为变化）
 - `README.md`
 - 相关测试
 
@@ -267,11 +297,12 @@ make protocol
 
 ## 11. 安全要求
 
-- 永不打印私钥、seed、临时私钥
-- 错误响应中不要包含私钥内容
+- 永不打印私钥、BIP39 seed、助记词、entropy、临时私钥
+- 错误响应中不要包含私钥或 entropy 内容
 - 生产配置保持 `gateway.debug=false`
-- 地址生成响应不得包含私钥，也不得新增任何私钥导出接口
+- 地址生成响应不得包含私钥、entropy、助记词或 seed，也不得新增任何秘密导出接口
 - `private_key` 临时签名路径不得把私钥写入 Keeper
+- entropy 只允许以 entropy_id 形式出现在响应和日志中
 - Keeper gRPC 端口只应对 client 开放
 - 新增依赖时确认不会引入不必要的网络、遥测或密钥外传能力
 - 涉及密钥生命周期、签名格式、地址编码的变更，必须在汇报中明确说明风险
@@ -287,7 +318,8 @@ make protocol
 - [ ] `go test ./...` 通过
 - [ ] 新增/修改行为有测试覆盖
 - [ ] 公开接口变化已更新 `README.md`
-- [ ] 没有新增持久化、日志泄露或私钥落盘
+- [ ] 没有新增持久化、日志泄露或私钥/entropy 落盘
+- [ ] HD 变更已用 BIP32/SLIP-0010 向量或明确规则测试
 - [ ] 没有遗留后台进程、临时配置、临时二进制或本地缓存
 - [ ] 汇报中列出验证命令和结果
 
@@ -303,3 +335,8 @@ make protocol
 - **TON 地址不是公钥直接编码**：依赖 wallet v4r2 state init。
 - **BCH 地址是 CashAddr**：不要返回 legacy Base58 地址冒充。
 - **Ultima 是 UChain 地址**：前缀由 `0x0f50` 决定，不是 Ethereum 地址。
+- **ed25519/Polkadot/Starknet 路径必须全硬化**：非硬化组件会被 SLIP-0010 拒绝。
+- **公钥导出只支持 secp256k1**：ed25519/sr25519/Starknet 没有 BIP32 公钥派生语义。
+- **key_id 不含 chain**：同一 entropy/path 跨链会冲突，业务必须使用 coin type 不同的路径。
+- **entropy 是 32 字节**：对应 64 个 hex 字符，不是 64 字节/128 hex。
+- **entropy、助记词、seed 都不是可查询资源**：不要新增返回这些秘密原文的接口。
