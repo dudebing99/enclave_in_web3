@@ -3,6 +3,8 @@
 本文件是面向 AI 编码代理的仓库级工作规范。开始修改前先读本文件，并与
 [README.md](README.md) 中的公开接口说明保持一致。
 
+文档分工：`README.md` 是接口契约的唯一来源；本文件只写规范与约束，不重复接口细节。
+
 ## 1. 项目定位
 
 `enclave_in_web3` 是一个 Go 服务对：
@@ -95,32 +97,11 @@ ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
 
 ## 4. 标准工作流
 
-每次任务按以下顺序执行：
-
-1. **阅读相关文件**
-   - 改 API：先看 `proto/core.proto`、`server/`、`api/`、`router/`
-   - 改链实现：先看 `chains/chains.go` 和目标链文件
-   - 改传输：先看 `transport/transport.go`、`config/config.go`
-2. **明确最小改动范围**
-   - 不要顺手重构无关模块。
-   - 不要为了一个编码引入完整链 SDK。
-3. **实现代码**
-   - 保持公开接口稳定；确需变更时同步更新 README。
-   - 新行为必须有测试。
-4. **本地验证**
-   - `gofmt`
-   - `go build ./...`
-   - `go vet ./...`
-   - `go test ./...`
-5. **接口或行为变更时更新文档**
-   - `README.md` 是公开接口参考。
-   - 本文件是代理工作规范；工作流变化时同步更新。
-6. **清理现场**
-   - 不留下后台 keeper/client 进程。
-   - 不留下临时配置、临时二进制、测试数据或本地缓存。
-7. **汇报结果**
-   - 说明改了什么、为什么、验证命令和结果。
-   - 明确列出未完成项或已知风险。
+1. **读相关文件**：改 API 看 `proto/`、`server/`、`api/`、`router/`；改链看 `chains/`；改传输看 `transport/`、`config/`
+2. **控制改动范围**：只做需求内的改动，不为单个编码引入完整链 SDK
+3. **实现并测试**：公开接口变更同步更新 README，新行为必须有测试
+4. **本地验证**：`gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
+5. **清理并汇报**：不留后台进程、临时配置、临时二进制或本地缓存；说明改了什么、验证结果与遗留风险
 
 ## 5. 架构与依赖边界
 
@@ -155,111 +136,34 @@ cmd/keeper
 - 生成的 proto 文件会提交到仓库；修改 `core.proto` 后必须通过 `make protocol` 重新生成
 - HD 相关修改必须使用 BIP32/SLIP-0010 官方向量或明确的项目规则测试
 
-## 7. 新增公链清单
+## 7. 新增公链与链实现约定
 
-新增链时按以下顺序完成：
+新增链步骤：
 
-1. 在 `chains/chains.go` 增加：
-   - 规范链名常量
-   - 别名
-   - `supported` 列表条目
-2. 接入曲线分类和分发：
-   - `isSecp256k1`
-   - `isEd25519`
-   - `RequiresDigest`
-   - `Generate`
-   - `PublicKeyFromPrivateKey`
-   - `Sign`
-   - `addressFor`
-3. 在 `chains/hd.go` 增加该链的 HD 派生规则：
-   - secp256k1 使用 BIP32
-   - ed25519 使用 SLIP-0010，路径必须全硬化
-   - Polkadot/Starknet 使用项目约定的 seed 映射
-4. 在 `chains/<chain>.go` 实现地址编码：
-   - 只做编码/哈希，不访问网络
-   - 输入长度和错误信息明确
-5. 在 `chains/chains_test.go` 增加：
-   - 地址格式断言
-   - 从私钥派生地址的可重现性
-   - 已知向量（有官方/规范向量时优先使用）
-   - 签名验签
-   - 通过 `chains.DeriveHDPrivateKey` 的确定性测试
-6. 更新 `README.md`：
-   - 链表格
-   - 签名输入约定
-   - 地址/签名格式
-   - 必要的示例
-7. 如果新增的是 secp256k1 链：
-   - 明确是 DER、65 字节 `R||S||V` 还是 64 字节 `R||S`
-   - 不要静默复用 Ethereum 的默认分支
-8. 执行完整验证：
+1. `chains/chains.go`：注册规范链名、别名、`supported` 条目，接入 `isSecp256k1` / `isEd25519`
+2. 接入 `RequiresDigest` / `Generate` / `PublicKeyFromPrivateKey` / `Sign` / `addressFor`
+3. `chains/hd.go`：按曲线补齐 HD 派生规则（见下）
+4. `chains/<chain>.go`：只做地址/签名编码与哈希，不访问网络，输入长度和错误信息明确
+5. `chains/chains_test.go`：格式断言、可重现性、签名验签、HD 确定性；有官方向量优先用官方向量
+6. `README.md`：更新链表格、签名输入约定与示例
+7. 执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
 
-```bash
-gofmt -w $(find . -name '*.go' -not -path './vendor/*' -not -path './.gomodcache/*' -not -path './.gocache/*')
-go build ./...
-go vet ./...
-go test ./...
-```
+跨链不变量：
 
-## 8. 各链实现约定
-
-### HD 派生
-
-- `entropy` 固定 32 字节（64 个 hex 字符）；`entropy_id = hex(SHA-256(entropy))`
-- 先由 BIP39 生成 24 词助记词，再用 PBKDF2-HMAC-SHA512 派生 64 字节 seed；HD 派生使用该 seed
-- entropy、助记词、seed 都不得返回或打印
-- 路径接受 `m/44'/60'/0'/0/0`、`m/44h/60H/...` 或相对路径，内部统一规范化为 `m/...`
-- secp256k1：BIP32，允许硬化和非硬化组件
+- `entropy` 固定 32 字节（64 hex）；`entropy_id = hex(SHA-256(entropy))`
+- 先由 BIP39 生成 24 词助记词，再派生 64 字节 seed；HD 派生使用 seed，不使用 entropy 原文
+- secp256k1：BIP32，允许硬化与非硬化组件
 - ed25519：SLIP-0010，所有组件必须硬化
 - Polkadot：SLIP-0010 seed 作为 sr25519 mini secret，所有组件必须硬化
 - Starknet：SLIP-0010 seed 映射为 Stark 标量，所有组件必须硬化
-- `GetLastHardenedPublicKey` 只支持 secp256k1，返回 BIP32 xpub、public_key、
-  hardened_path、remaining_path
-- 不同链必须使用 coin type 不同的路径，否则会从同一 seed 派生出相同的私钥
+- 签名输入：secp256k1 链为 32 字节 digest；Starknet 为 32 字节 felt；ed25519/sr25519 为原始消息
+- 公钥导出（xpub）只支持 secp256k1，xpub 已包含 chain code
+- 新增 secp256k1 链必须明确签名编码（DER / 65 字节 `R||S||V` / 64 字节 `R||S`），不得静默复用 Ethereum 分支
+- 没有已知向量测试时，不得修改地址或签名编码
 
-### 签名输入
+各链的地址格式、签名编码与示例以 README 的链表格和 `chains/` 实现为准，本文件不再重复枚举。
 
-- secp256k1 链：Bitcoin、Bitcoin Cash、Ethereum、XRP、Cosmos、TRON、Ultima
-  - `data` 必须是 32 字节 digest
-- Starknet：
-  - `data` 必须是 32 字节消息哈希（felt）
-- ed25519/sr25519 链：Algorand、Solana、Stellar、Sui、Aptos、TON、Polkadot
-  - `data` 是原始消息字节
-
-### 签名编码
-
-- Bitcoin、Bitcoin Cash、XRP、Ultima：DER ECDSA
-- Ethereum：65 字节 `R || S || V`，V 为 0/1
-- TRON：65 字节 `R || S || V`，V 为 27/28
-- Cosmos：64 字节 `R || S`
-- Algorand、Solana、Stellar、Sui、Aptos、TON：64 字节 ed25519
-- Polkadot：64 字节 sr25519，签名使用 substrate signing context
-- Starknet：64 字节 `r || s`
-
-### 地址格式
-
-- Bitcoin：P2PKH 主网 Base58Check（`1...`）
-- Bitcoin Cash：CashAddr P2PKH（`bitcoincash:q...`）
-- Ethereum：EIP-55（`0x...`）
-- XRP：Ripple Base58Check 经典地址（`r...`）
-- Cosmos：Bech32，HRP `cosmos`（`cosmos1...`）
-- TRON：Base58Check（`T...`）
-- Ultima：UChain Base58Check（`UC...`），前缀 `0x0f50`
-- Algorand：Base32(pubkey + SHA-512/256 校验和)
-- Stellar：StrKey（`G...`），CRC16-XMODEM 小端校验和
-- Solana：Base58 公钥
-- Sui：`0x` + blake2b-256(`0x00 || pubkey`)
-- Aptos：`0x` + sha3-256(pubkey || `0x00`)
-- Polkadot：SS58，network prefix 0（`1...`）
-- TON：wallet v4r2 用户友好 non-bounceable 地址（`UQ...`）
-- Starknet：`0x` + counterfactual OpenZeppelin 账户地址
-  - 固定 class hash 在 `chains/starknet.go`
-  - salt = 0
-  - deployer = 0
-
-没有已知向量测试时，不要修改地址或签名编码。
-
-## 9. 测试要求
+## 8. 测试要求
 
 - 每个行为变更都要有聚焦测试
 - 优先使用官方向量、规范向量，不要只做自签自验
@@ -273,7 +177,7 @@ go test ./...
   - 给 client 临时配置不同的 `gateway.addr`
 - 不提交测试过程中产生的临时文件
 
-## 10. Proto 与 API 变更
+## 9. Proto 与 API 变更
 
 修改 `proto/core.proto` 后：
 
@@ -298,7 +202,7 @@ make protocol
 
 不要手工编辑生成文件。
 
-## 11. 安全要求
+## 10. 安全要求
 
 - 永不打印私钥、BIP39 seed、助记词、entropy
 - 错误响应中不要包含私钥或 entropy 内容
@@ -310,7 +214,7 @@ make protocol
 - 新增依赖时确认不会引入不必要的网络、遥测或密钥外传能力
 - 涉及密钥生命周期、签名格式、地址编码的变更，必须在汇报中明确说明风险
 
-## 12. 完成定义（Definition of Done）
+## 11. 完成定义（Definition of Done）
 
 提交结果前确认：
 
@@ -326,7 +230,7 @@ make protocol
 - [ ] 没有遗留后台进程、临时配置、临时二进制或本地缓存
 - [ ] 汇报中列出验证命令和结果
 
-## 13. 常见陷阱
+## 12. 常见陷阱
 
 - **macOS/Linux 传输差异**：macOS 自动 TCP，Linux 自动 vsock；本地 Linux 调试要显式
   `ENCLAVE_TRANSPORT=tcp`。

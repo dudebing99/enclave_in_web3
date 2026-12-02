@@ -17,8 +17,14 @@
 
 ---
 
+## 文档分工
+
+- `README.md`（本文）：公开接口契约，链矩阵、参数、错误码均以此为准
+- [`AGENTS.md`](AGENTS.md)：开发规范与不可破坏的约束，不重复接口细节
+
 ## 目录
 
+- [文档分工](#文档分工)
 - [功能特性](#功能特性)
 - [支持的公链](#支持的公链)
 - [HD 派生约定](#hd-派生约定)
@@ -80,19 +86,6 @@
 - ed25519：私钥 32 字节 seed，公钥 32 字节
 - Polkadot sr25519：私钥 32 字节 mini secret，公钥 32 字节
 - Starknet：私钥 32 字节标量，公钥 32 字节 x 坐标
-
-### 链特定说明
-
-- **Starknet**：地址使用固定 OpenZeppelin 账户 class hash
-  `0x061dac032f228abef9c6626f995015233097ae253a7f72d68552db02f2971b8f`、
-  salt `0`、deployer `0` 计算。若实际账户使用其他 class hash，需要重新计算合约地址。
-- **TON**：地址基于 wallet v4r2 合约 state init 计算，输出 non-bounceable 主网地址
-  （`UQ...`）。使用其他钱包版本时地址会不同。
-- **Bitcoin Cash**：输出带 `bitcoincash:` 前缀的 CashAddr P2PKH 地址。
-- **Ultima**：使用 UChain 主网前缀 `0x0f50`，输出 `UC...` 地址。
-- **Cosmos**：默认使用 Cosmos Hub 的 `cosmos` HRP；其他 Cosmos SDK 链需按自己的 HRP
-  重新编码。
-- **XRP**：只支持经典地址（classic address），不包含 X-address 标签。
 
 ## HD 派生约定
 
@@ -740,26 +733,16 @@ go test ./chains ./server ./transport
 make benchmark
 ```
 
-### HD 相关测试
+### 测试
 
-- `chains/hd_test.go` 包含 BIP32 官方向量、SLIP-0010 官方向量、路径解析、entropy_id
-- `TestXPubDerivedAddressMatchesDirectAddress` 使用 `xpub + remaining_path` 做公钥派生，并与私钥直接派生得到的地址逐链对比
-- `key_manage/keeper_test.go` 覆盖 entropy → BIP39 助记词 → seed → 按需派生地址/签名，以及 Keeper 派生结果与直接派生的一致性
-- `server/server_test.go` 覆盖 entropy 注册、HD 地址确定性、最后硬化公钥、签名
+- `chains/hd_test.go`：BIP32/SLIP-0010 官方向量、路径解析，以及 `xpub + remaining_path` 与私钥直接派生的地址逐链对比
+- `key_manage/keeper_test.go`、`server/server_test.go`：entropy → seed 已知向量、按需派生签名、错误路径
 - 新增链或修改 HD 规则时，必须补充已知向量测试
 
 ### 新增公链
 
-1. 在 `chains/chains.go` 注册链名、别名和 `supported` 列表
-2. 接入 `isSecp256k1` / `isEd25519` / `RequiresDigest` / `Generate` /
-   `PublicKeyFromPrivateKey` / `Sign` / `addressFor`
-3. 在 `chains/<chain>.go` 实现地址编码和签名编码
-4. 在 `chains/chains_test.go` 增加地址格式、可重现性、已知向量、签名验签测试
-5. 在 `chains/hd.go` 增加该链的 HD 派生规则
-6. 更新 README 的链表和示例
-7. 执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
-
-详细规范见 [AGENTS.md](AGENTS.md)。
+实现步骤与跨链不变量见 [AGENTS.md](AGENTS.md) 第 7 节；地址与签名格式以本文
+[支持的公链](#支持的公链)表格为准。
 
 ## Nitro Enclave 部署
 
@@ -822,11 +805,16 @@ ENCLAVE_VSOCK_PORT=1024 \
 - **Ultima**：使用 UChain 主网地址前缀，其他网络需调整
 - **secp256k1 链**：签名输入必须是 32 字节 digest，服务不会替你计算链特定消息哈希
 
+### 运维与安全限制
+
+- **访问日志**：`middleware.LoggerToFile` 记录完整请求体，`POST /api/entropy/set` 的 entropy 原文会进入 glog；生产启用前必须脱敏
+- **无内置认证与限流**：Keeper gRPC 依赖网络隔离（Enclave/安全组），Gateway 未内置限流
+- **entropy 无过期与容量上限**：内存只随注册数量增长，长期运行需业务侧控制
+- **单实例状态**：entropy 只存在单个 Keeper 进程内存，横向扩展需按业务分片路由
+
 ## 贡献
 
-- 开发前阅读 [AGENTS.md](AGENTS.md)，遵守密钥安全和接口约束
-- 新增/修改链实现时，同步补充已知向量测试和 README
-- 提交前执行 `gofmt`、`go build ./...`、`go vet ./...`、`go test ./...`
+- 开发前阅读 [AGENTS.md](AGENTS.md)，遵守密钥安全与接口约束
 - 不要在代码、日志、测试数据中提交真实 entropy 或私钥
 
 ## 许可证
