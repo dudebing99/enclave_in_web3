@@ -1,16 +1,16 @@
 .DEFAULT_GOAL := build-all
 
-export DATE=$(shell date '+%Y%m%d%H%M')
+#export DATE=$(shell date '+%Y%m%d%H%M')
 #export GOPROXY=https://goproxy.io
 
 enclave-client:
-	go build -o bin/enclave-client-$(DATE) ./cmd/client/main.go
+	go build -o bin/enclave-client ./cmd/client/main.go
 
 enclave-keeper:
-	go build -o bin/enclave-keeper-$(DATE) ./cmd/keeper/main.go
+	go build -o bin/enclave-keeper ./cmd/keeper/main.go
 
 entropy-setter:
-	go build -o bin/entropy-setter-$(DATE) ./cmd/entropy_setter/main.go
+	go build -o bin/entropy-setter ./cmd/entropy_setter/main.go
 
 benchmark:
 	cd tests && go test -bench . -run '^$$' -benchtime 50000x -count 3 -cpu 2
