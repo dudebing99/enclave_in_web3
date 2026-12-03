@@ -1,4 +1,4 @@
-package key_manage
+package enclave
 
 import (
 	"bytes"

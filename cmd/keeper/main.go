@@ -5,7 +5,7 @@ import (
 	"log"
 
 	"enclave_in_web3/config"
-	"enclave_in_web3/key_manage"
+	"enclave_in_web3/enclave"
 	pb "enclave_in_web3/proto"
 	"enclave_in_web3/server"
 	"enclave_in_web3/transport"
@@ -20,7 +20,7 @@ func main() {
 	// 初始化配置文件
 	config.InitConfig()
 
-	keeper := key_manage.NewKeeper()
+	keeper := enclave.NewKeeper()
 
 	listener, err := transport.Listen()
 	utils.CheckError(err)

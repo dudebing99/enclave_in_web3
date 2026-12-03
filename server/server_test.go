@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"enclave_in_web3/chains"
-	"enclave_in_web3/key_manage"
+	"enclave_in_web3/enclave"
 	pb "enclave_in_web3/proto"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -23,7 +23,7 @@ func testPathForChain(index int) string {
 }
 
 func newTestServer() *EnclaveServer {
-	return &EnclaveServer{Keeper: key_manage.NewKeeper()}
+	return &EnclaveServer{Keeper: enclave.NewKeeper()}
 }
 
 func testEntropy() []byte {

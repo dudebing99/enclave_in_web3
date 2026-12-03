@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"enclave_in_web3/chains"
-	"enclave_in_web3/key_manage"
+	"enclave_in_web3/enclave"
 	pb "enclave_in_web3/proto"
 )
 
 // EnclaveServer implements the keeper gRPC service.
 type EnclaveServer struct {
 	pb.UnimplementedEnclaveServiceServer
-	Keeper *key_manage.Keeper
+	Keeper *enclave.Keeper
 }
 
 func (s *EnclaveServer) Health(ctx context.Context, req *pb.HealthReq) (*pb.HealthRsp, error) {
@@ -69,7 +69,7 @@ func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 
 	keys, err := s.Keeper.DeriveKeys(chainName, req.GetEntropyId(), paths)
 	if err != nil {
-		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+		if errors.Is(err, enclave.ErrEntropyNotFound) {
 			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
 		}
 		log.Println("generate address error: ", err)
@@ -115,7 +115,7 @@ func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.Ge
 
 	result, err := s.Keeper.LastHardenedPublicKey(req.GetChain(), req.GetEntropyId(), path)
 	if err != nil {
-		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+		if errors.Is(err, enclave.ErrEntropyNotFound) {
 			return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
 		}
 		return &pb.GetLastHardenedPublicKeyRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
@@ -164,7 +164,7 @@ func (s *EnclaveServer) Sign(ctx context.Context, req *pb.SignReq) (*pb.SignRsp,
 
 	signature, err := s.Keeper.Sign(chainName, req.GetEntropyId(), path, payload)
 	if err != nil {
-		if errors.Is(err, key_manage.ErrEntropyNotFound) {
+		if errors.Is(err, enclave.ErrEntropyNotFound) {
 			return &pb.SignRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
 		}
 		log.Println("sign error: ", err)
