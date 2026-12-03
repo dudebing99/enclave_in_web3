@@ -9,6 +9,9 @@ enclave-client:
 enclave-keeper:
 	go build -o bin/enclave-keeper-$(DATE) ./cmd/keeper/main.go
 
+entropy-setter:
+	go build -o bin/entropy-setter-$(DATE) ./cmd/entropy_setter/main.go
+
 benchmark:
 	cd tests && go test -bench . -run '^$$' -benchtime 50000x -count 3 -cpu 2
 
@@ -17,7 +20,7 @@ benchmark:
 protocol:
 	protoc --go_out=. --go-grpc_out=. ./proto/core.proto
 
-all: go-deps enclave-client enclave-keeper
+all: go-deps enclave-client enclave-keeper entropy-setter
 
 clean:
 	@rm -rf bin/

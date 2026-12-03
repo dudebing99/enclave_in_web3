@@ -11,6 +11,7 @@
 
 - `cmd/keeper`：gRPC Keeper，运行在 AWS Nitro Enclave 中，负责注册 entropy、HD 派生地址、按需派生私钥并签名
 - `cmd/client`：HTTP/JSON Gateway，对外提供 `/api/*`，通过 gRPC 调用 Keeper
+- `cmd/entropy_setter`：一次性 CLI，直接通过 gRPC 向 Keeper 注册 entropy，不经过 Gateway
 
 Keeper **没有持久化，也不保存私钥**：只有 entropy、助记词和 BIP39 seed 留在进程内存，重启即丢失；
 私钥在地址生成/签名请求内即时派生，用完即清除。任何改动都不能破坏这一前提。
@@ -108,16 +109,19 @@ ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
 ```text
 cmd/client
   └── router -> api -> transport -> gRPC -> cmd/keeper
-                                          └── server -> key_manage -> chains
+                                          └── server -> enclave -> chains
+
+cmd/entropy_setter
+  └── transport -> gRPC -> cmd/keeper
 
 cmd/keeper
-  └── server -> key_manage -> chains
+  └── server -> enclave -> chains
 ```
 
 依赖方向要求：
 
-- `chains` 不得 import `api`、`server`、`key_manage`、`transport`
-- `key_manage` 可以 import `chains`，负责 entropy/BIP39 seed 的内存保管和按需派生
+- `chains` 不得 import `api`、`server`、`enclave`、`transport`
+- `enclave` 可以 import `chains`，负责 entropy/BIP39 seed 的内存保管和按需派生
 - `api` 通过 `transport` 连接 Keeper，不直接依赖 vsock
 - `server` 只做协议转换、参数校验和错误映射
 - 地址编码、签名编码、HD 派生应留在 `chains/`，不要散落在 handler 中
@@ -196,7 +200,7 @@ make protocol
 - `server/`
 - `api/`
 - `router/`（如 HTTP 路径变化）
-- `key_manage/`（如 entropy/HD 行为变化）
+- `enclave/`（如 entropy/HD 行为变化）
 - `README.md`
 - 相关测试
 
@@ -211,6 +215,7 @@ make protocol
 - 签名接口不得接受调用方传入的私钥，也不得提供任何私钥导入接口
 - entropy 只允许以 entropy_id 形式出现在响应和日志中
 - 访问日志必须在写日志前对 `entropy` 字段脱敏（`middleware/redact.go`），不得移除该逻辑
+- entropy 注册优先使用 `cmd/entropy_setter` 直连 Keeper，避免经过 Gateway；该工具只能从 stdin 读取 entropy（终端输入关闭回显），禁止增加命令行参数或文件参数入口
 - Keeper gRPC 端口只应对 client 开放
 - 新增依赖时确认不会引入不必要的网络、遥测或密钥外传能力
 - 涉及密钥生命周期、签名格式、地址编码的变更，必须在汇报中明确说明风险
@@ -239,6 +244,7 @@ make protocol
   用新端口和临时配置验证。
 - **生成的 proto 文件被 `.gitignore` 匹配**：它们已 tracked，修改后仍需提交。
 - **`tests/sign_test.go` 不是默认测试**：不要把它当作 `go test ./...` 的一部分。
+- **entropy 不要走 Gateway**：优先用 `cmd/entropy_setter` 直连 Keeper；entropy 只能从 stdin 读取（交互式输入关闭回显），不得放进命令行参数、文件参数或环境变量。
 - **Starknet 地址不是单纯公钥哈希**：它依赖 class hash、salt、calldata 的 Pedersen 地址公式。
 - **TON 地址不是公钥直接编码**：依赖 wallet v4r2 state init。
 - **BCH 地址是 CashAddr**：不要返回 legacy Base58 地址冒充。

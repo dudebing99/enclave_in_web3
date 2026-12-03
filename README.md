@@ -165,10 +165,11 @@ enclave-keeper（Nitro Enclave）
 | --- | --- |
 | `cmd/client` | HTTP 网关，对外暴露 `/api/*`，内部通过 gRPC 调用 keeper |
 | `cmd/keeper` | gRPC Keeper，负责 entropy 保管、HD 派生、按需签名 |
+| `cmd/entropy_setter` | 一次性 CLI，直接通过 gRPC 注册 entropy，不经过 Gateway |
 | `api/` | Gin HTTP handler 与 keeper gRPC client |
 | `router/` | HTTP 路由注册 |
 | `server/` | gRPC 服务实现 |
-| `key_manage/` | BIP39 seed 内存保管与按需派生 |
+| `enclave/` | BIP39 seed 内存保管与按需派生 |
 | `chains/` | 地址编码、签名、BIP32/SLIP-0010 派生 |
 | `transport/` | TCP/vsock 选择、监听和拨号 |
 | `proto/` | gRPC 协议与生成代码 |
@@ -207,6 +208,7 @@ go build ./...
 # 或使用 Makefile
 make enclave-client
 make enclave-keeper
+make entropy-setter
 
 # 构建全部并复制配置
 make all
@@ -246,20 +248,36 @@ ENCLAVE_TRANSPORT=tcp ENCLAVE_TCP_ADDR=127.0.0.1:1024 \
 
 ### 1. 设置 entropy
 
+推荐用 `cmd/entropy_setter` 直接与 Keeper 通信，entropy 不经过 Gateway HTTP：
+
+```bash
+# 交互式：直接运行，输入过程不回显
+go run ./cmd/entropy_setter -config conf/application_setter.yml
+
+# 非交互：管道或重定向，同样只从 stdin 读取
+printf '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n' \
+  | go run ./cmd/entropy_setter -config conf/application_setter.yml
+
+go run ./cmd/entropy_setter -config conf/application_setter.yml < ./entropy.txt
+```
+
+```text
+entropy (64 hex chars, input hidden):
+entropy id: 630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd
+```
+
+- entropy 只从 stdin 读取：交互式输入时关闭终端回显，不会出现在屏幕或终端历史中
+- 非交互输入有 4 KB 上限；前后空白、行尾换行与 `0x` 前缀会被忽略
+- 单次调用完成后立即退出，只把 `entropy_id` 写到 stdout
+- 不接受命令行参数传 entropy，避免 `ps` / shell history 泄露
+- 工具不打印、不落盘 entropy，输出与错误信息都不包含 entropy 原文
+
+HTTP 方式仍然可用，但不建议在生产使用：
+
 ```bash
 curl http://localhost:10000/api/entropy/set -X POST \
   -d '{"entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"}' \
   -s | jq
-```
-
-```json
-{
-  "error": {
-    "code": 0,
-    "msg": "ok"
-  },
-  "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
-}
 ```
 
 ### 2. 通过 HD 生成地址
@@ -345,6 +363,11 @@ transport:
 ```
 
 > Keeper 不保存私钥，因此没有密钥数量上限配置；内存只随注册的 entropy 数量增长。
+
+### entropy_setter 配置
+
+`conf/application_setter.yml` 只包含 `transport` 段，供 `cmd/entropy_setter` 拨号 Keeper 使用，
+不包含 Gateway 的 HTTP 配置。
 
 ### 关键配置项
 
@@ -721,11 +744,12 @@ protoc --go_out=. --go-grpc_out=. ./proto/core.proto
 ├── api/            # HTTP handler 与 gRPC client 封装
 ├── chains/         # 多链地址、签名、BIP32/SLIP-0010 派生
 ├── cmd/
-│   ├── client/     # HTTP gateway
-│   └── keeper/     # gRPC keeper
+│   ├── client/         # HTTP gateway
+│   ├── entropy_setter/ # 一次性 entropy 注册工具（直连 keeper）
+│   └── keeper/         # gRPC keeper
 ├── config/         # 配置加载
 ├── conf/           # YAML 配置样例
-├── key_manage/     # BIP39 seed 内存保管与按需派生
+├── enclave/     # BIP39 seed 内存保管与按需派生
 ├── middleware/     # Gin 中间件
 ├── proto/          # gRPC 协议与生成代码
 ├── router/         # 路由注册
@@ -759,7 +783,7 @@ make benchmark
 ### 测试
 
 - `chains/hd_test.go`：BIP32/SLIP-0010 官方向量、路径解析，以及 `xpub + remaining_path` 与私钥直接派生的地址逐链对比
-- `key_manage/keeper_test.go`、`server/server_test.go`：entropy → seed 已知向量、按需派生签名、错误路径
+- `enclave/keeper_test.go`、`server/server_test.go`：entropy → seed 已知向量、按需派生签名、错误路径
 - 新增链或修改 HD 规则时，必须补充已知向量测试
 
 ### 新增公链
@@ -809,6 +833,7 @@ ENCLAVE_VSOCK_PORT=1024 \
 - Keeper 重启或崩溃后 entropy 和 seed 丢失，业务侧必须自行设计 entropy 备份方案
 - 地址生成响应不包含私钥、entropy、助记词或 seed，HTTP/gRPC 都无法导出 Keeper 内存中的秘密
 - 建议只对业务网络暴露 client 的 HTTP 端口，Keeper gRPC 端口只对 client 开放
+- 建议用 `cmd/entropy_setter` 直接向 Keeper 注册 entropy，避免 entropy 经过 Gateway；该工具不接受命令行传参
 - 建议在 Enclave 前增加白名单、限流、审计日志；生产上线前进行独立安全审计
 
 ## 已知限制
