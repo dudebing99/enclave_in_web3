@@ -4,7 +4,6 @@
 [![Dependency Graph](https://github.com/dudebing99/enclave_in_web3/actions/workflows/dependabot/update-graph/badge.svg?branch=main)](https://github.com/dudebing99/enclave_in_web3/actions/workflows/dependabot/update-graph)
 ![CodeQL](https://github.com/dudebing99/enclave_in_web3/actions/workflows/codeql.yml/badge.svg?branch=main)
 ![Docker Image](https://github.com/dudebing99/enclave_in_web3/actions/workflows/docker-image.yml/badge.svg?branch=main)
-[![Gemini AI Code Reviewer](https://github.com/dudebing99/enclave_in_web3/actions/workflows/gemini-pr-review.yml/badge.svg?branch=main)](https://github.com/dudebing99/enclave_in_web3/actions/workflows/gemini-pr-review.yml)
 
 面向 Web3 场景的 **Nitro Enclave 多链 HD 密钥服务**，提供：
 
