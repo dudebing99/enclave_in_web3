@@ -70,11 +70,15 @@ func (k *Keeper) GetSeed(entropyID string) ([]byte, error) {
 	return append([]byte(nil), record.seed...), nil
 }
 
-// DeriveKey derives the key pair for a chain and derivation path from the
-// stored BIP39 seed. The private key is returned for immediate use and is not
-// retained by the keeper; callers should clear it after use.
-func (k *Keeper) DeriveKey(chain, entropyID string, path chains.DerivationPath) (*chains.KeyPair, error) {
-	if _, err := chains.Normalize(chain); err != nil {
+// DeriveKeys derives one key pair per path from a single BIP39 seed lookup.
+// The private keys are returned for immediate use and are not retained by the
+// keeper; callers should clear them after use.
+func (k *Keeper) DeriveKeys(chain, entropyID string, paths []chains.DerivationPath) ([]*chains.KeyPair, error) {
+	if len(paths) == 0 {
+		return nil, errors.New("at least one derivation path is required")
+	}
+	canonical, err := chains.Normalize(chain)
+	if err != nil {
 		return nil, err
 	}
 
@@ -83,11 +87,39 @@ func (k *Keeper) DeriveKey(chain, entropyID string, path chains.DerivationPath) 
 		return nil, err
 	}
 
-	privateKey, err := chains.DeriveHDPrivateKey(chain, seed, path)
+	keys := make([]*chains.KeyPair, 0, len(paths))
+	for _, path := range paths {
+		privateKey, err := chains.DeriveHDPrivateKey(canonical, seed, path)
+		if err != nil {
+			clearKeyPairs(keys)
+			return nil, err
+		}
+		keyPair, err := chains.KeyPairFromPrivateKey(canonical, privateKey)
+		if err != nil {
+			clearKeyPairs(keys)
+			return nil, err
+		}
+		keys = append(keys, keyPair)
+	}
+	return keys, nil
+}
+
+// DeriveKey derives the key pair for a single derivation path.
+func (k *Keeper) DeriveKey(chain, entropyID string, path chains.DerivationPath) (*chains.KeyPair, error) {
+	keys, err := k.DeriveKeys(chain, entropyID, []chains.DerivationPath{path})
 	if err != nil {
 		return nil, err
 	}
-	return chains.KeyPairFromPrivateKey(chain, privateKey)
+	return keys[0], nil
+}
+
+// clearKeyPairs wipes private key material that will not be returned.
+func clearKeyPairs(keys []*chains.KeyPair) {
+	for _, key := range keys {
+		if key != nil {
+			clear(key.PrivateKey)
+		}
+	}
 }
 
 // LastHardenedPublicKey returns the BIP32 extended public key at the last

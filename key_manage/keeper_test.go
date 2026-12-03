@@ -212,3 +212,55 @@ func TestSignDerivesKeyOnDemand(t *testing.T) {
 		t.Fatal("on-demand signing is not deterministic")
 	}
 }
+
+func TestDeriveKeysBatchMatchesSingle(t *testing.T) {
+	keeper := NewKeeper()
+	entropy := make([]byte, 32)
+	entropyID, err := keeper.SetEntropy(entropy)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pathStrings := []string{"m/44'/60'/0'/0/0", "m/44'/60'/0'/0/1", "m/44'/60'/1'/0/0"}
+	paths := make([]chains.DerivationPath, 0, len(pathStrings))
+	for _, raw := range pathStrings {
+		path, err := chains.ParseDerivationPath(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, path)
+	}
+
+	keys, err := keeper.DeriveKeys(chains.Ethereum, entropyID, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != len(paths) {
+		t.Fatalf("keys = %d, want %d", len(keys), len(paths))
+	}
+
+	for index := range paths {
+		single, err := keeper.DeriveKey(chains.Ethereum, entropyID, paths[index])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if keys[index].Address != single.Address {
+			t.Fatalf("key %d address = %s, want %s", index, keys[index].Address, single.Address)
+		}
+		if keys[index].PublicKeyHex() != single.PublicKeyHex() {
+			t.Fatalf("key %d public key mismatch", index)
+		}
+	}
+}
+
+func TestDeriveKeysRequiresPath(t *testing.T) {
+	keeper := NewKeeper()
+	entropyID, err := keeper.SetEntropy(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := keeper.DeriveKeys(chains.Ethereum, entropyID, nil); err == nil {
+		t.Fatal("empty path list should fail")
+	}
+}

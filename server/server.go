@@ -48,15 +48,26 @@ func (s *EnclaveServer) SetEntropy(ctx context.Context, req *pb.SetEntropyReq) (
 }
 
 func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAddressReq) (*pb.GenerateAddressRsp, error) {
-	if _, err := chains.Normalize(req.GetChain()); err != nil {
-		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
-	}
-	path, err := chains.ParseDerivationPath(req.GetDerivationPath())
+	chainName, err := chains.Normalize(req.GetChain())
 	if err != nil {
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
+	if len(req.GetDerivationPath()) == 0 {
+		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "derivation_path is required")}, nil
+	}
 
-	key, err := s.Keeper.DeriveKey(req.GetChain(), req.GetEntropyId(), path)
+	// Parse every path before deriving so a single bad entry fails the whole
+	// batch without returning a partial result.
+	paths := make([]chains.DerivationPath, 0, len(req.GetDerivationPath()))
+	for _, raw := range req.GetDerivationPath() {
+		path, err := chains.ParseDerivationPath(raw)
+		if err != nil {
+			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
+		}
+		paths = append(paths, path)
+	}
+
+	keys, err := s.Keeper.DeriveKeys(chainName, req.GetEntropyId(), paths)
 	if err != nil {
 		if errors.Is(err, key_manage.ErrEntropyNotFound) {
 			return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_KEY_NOT_FOUND, err.Error())}, nil
@@ -64,18 +75,33 @@ func (s *EnclaveServer) GenerateAddress(ctx context.Context, req *pb.GenerateAdd
 		log.Println("generate address error: ", err)
 		return &pb.GenerateAddressRsp{Error: errorOf(pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())}, nil
 	}
-	defer clear(key.PrivateKey)
+	defer clearKeyPairs(keys)
 
-	return &pb.GenerateAddressRsp{
-		Error: okError(),
-		Address: &pb.Address{
+	entropyID := strings.ToLower(strings.TrimSpace(req.GetEntropyId()))
+	addresses := make([]*pb.Address, 0, len(keys))
+	for index, key := range keys {
+		addresses = append(addresses, &pb.Address{
 			Chain:          key.Chain,
 			Address:        key.Address,
 			PublicKey:      key.PublicKeyHex(),
-			EntropyId:      strings.ToLower(strings.TrimSpace(req.GetEntropyId())),
-			DerivationPath: path.String(),
-		},
+			EntropyId:      entropyID,
+			DerivationPath: paths[index].String(),
+		})
+	}
+
+	return &pb.GenerateAddressRsp{
+		Error:     okError(),
+		Addresses: addresses,
 	}, nil
+}
+
+// clearKeyPairs wipes private key material that has already been used.
+func clearKeyPairs(keys []*chains.KeyPair) {
+	for _, key := range keys {
+		if key != nil {
+			clear(key.PrivateKey)
+		}
+	}
 }
 
 func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.GetLastHardenedPublicKeyReq) (*pb.GetLastHardenedPublicKeyRsp, error) {

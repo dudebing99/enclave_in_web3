@@ -106,7 +106,7 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
 				Chain:          chain,
 				EntropyId:      entropyID,
-				DerivationPath: pathString,
+				DerivationPath: []string{pathString},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -115,10 +115,11 @@ func TestGenerateAddressAndSign(t *testing.T) {
 				t.Fatalf("generate address error: %v", generated.GetError())
 			}
 
-			address := generated.GetAddress()
-			if address == nil {
-				t.Fatal("empty address response")
+			addresses := generated.GetAddresses()
+			if len(addresses) != 1 {
+				t.Fatalf("addresses = %d, want 1", len(addresses))
 			}
+			address := addresses[0]
 			if address.GetChain() != chain {
 				t.Fatalf("chain = %q, want %q", address.GetChain(), chain)
 			}
@@ -136,13 +137,13 @@ func TestGenerateAddressAndSign(t *testing.T) {
 			again, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
 				Chain:          chain,
 				EntropyId:      entropyID,
-				DerivationPath: pathString,
+				DerivationPath: []string{pathString},
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if again.GetAddress().GetAddress() != address.GetAddress() ||
-				again.GetAddress().GetPublicKey() != address.GetPublicKey() {
+			if again.GetAddresses()[0].GetAddress() != address.GetAddress() ||
+				again.GetAddresses()[0].GetPublicKey() != address.GetPublicKey() {
 				t.Fatal("HD address generation is not deterministic")
 			}
 
@@ -179,7 +180,7 @@ func TestGenerateAddressResponseOmitsPrivateKey(t *testing.T) {
 	generated, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{
 		Chain:          chains.Ethereum,
 		EntropyId:      entropyID,
-		DerivationPath: testDerivationPath,
+		DerivationPath: []string{testDerivationPath},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +250,7 @@ func TestGenerateAddressUnknownEntropy(t *testing.T) {
 	response, err := s.GenerateAddress(context.Background(), &pb.GenerateAddressReq{
 		Chain:          chains.Ethereum,
 		EntropyId:      "missing",
-		DerivationPath: testDerivationPath,
+		DerivationPath: []string{testDerivationPath},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +273,7 @@ func TestSignDerivedKeyMatchesGeneratedAddress(t *testing.T) {
 	generated, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
 		Chain:          chains.Ethereum,
 		EntropyId:      entropyID,
-		DerivationPath: pathString,
+		DerivationPath: []string{pathString},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -290,8 +291,8 @@ func TestSignDerivedKeyMatchesGeneratedAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.EqualFold(keyPair.Address, generated.GetAddress().GetAddress()) {
-		t.Fatalf("derived address = %s, want %s", keyPair.Address, generated.GetAddress().GetAddress())
+	if !strings.EqualFold(keyPair.Address, generated.GetAddresses()[0].GetAddress()) {
+		t.Fatalf("derived address = %s, want %s", keyPair.Address, generated.GetAddresses()[0].GetAddress())
 	}
 
 	digest := sha256.Sum256([]byte("enclave-in-web3"))
@@ -389,5 +390,106 @@ func TestSignReqRejectsCallerPrivateKey(t *testing.T) {
 	}
 	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
 		t.Fatalf("expected invalid param, got %v", response.GetError())
+	}
+}
+
+func TestGenerateAddressBatch(t *testing.T) {
+	s := newTestServer()
+	ctx := context.Background()
+	entropyID := setTestEntropy(t, s)
+
+	paths := []string{"m/44'/60'/0'/0/0", "m/44'/60'/0'/0/1", "m/44'/60'/1'/0/0"}
+	response, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: paths,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_OK {
+		t.Fatalf("generate address error: %v", response.GetError())
+	}
+
+	addresses := response.GetAddresses()
+	if len(addresses) != len(paths) {
+		t.Fatalf("addresses = %d, want %d", len(addresses), len(paths))
+	}
+
+	seed, err := s.Keeper.GetSeed(entropyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := make(map[string]struct{}, len(paths))
+	for index, pathString := range paths {
+		address := addresses[index]
+		if address.GetDerivationPath() != pathString {
+			t.Fatalf("address %d path = %q, want %q", index, address.GetDerivationPath(), pathString)
+		}
+		if address.GetEntropyId() != entropyID {
+			t.Fatalf("address %d entropy id = %q", index, address.GetEntropyId())
+		}
+		if address.GetChain() != chains.Ethereum {
+			t.Fatalf("address %d chain = %q", index, address.GetChain())
+		}
+		if address.GetAddress() == "" {
+			t.Fatalf("address %d is empty", index)
+		}
+		if _, duplicate := seen[address.GetAddress()]; duplicate {
+			t.Fatalf("address %d duplicates an earlier entry", index)
+		}
+		seen[address.GetAddress()] = struct{}{}
+
+		path, err := chains.ParseDerivationPath(pathString)
+		if err != nil {
+			t.Fatal(err)
+		}
+		privateKey, err := chains.DeriveHDPrivateKey(chains.Ethereum, seed, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		direct, err := chains.KeyPairFromPrivateKey(chains.Ethereum, privateKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.EqualFold(address.GetAddress(), direct.Address) {
+			t.Fatalf("address %d = %s, want %s", index, address.GetAddress(), direct.Address)
+		}
+	}
+}
+
+func TestGenerateAddressBatchErrors(t *testing.T) {
+	s := newTestServer()
+	ctx := context.Background()
+	entropyID := setTestEntropy(t, s)
+
+	empty, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		Chain:     chains.Ethereum,
+		EntropyId: entropyID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("empty paths: expected invalid param, got %v", empty.GetError())
+	}
+	if len(empty.GetAddresses()) != 0 {
+		t.Fatalf("empty paths returned %d addresses", len(empty.GetAddresses()))
+	}
+
+	mixed, err := s.GenerateAddress(ctx, &pb.GenerateAddressReq{
+		Chain:          chains.Ethereum,
+		EntropyId:      entropyID,
+		DerivationPath: []string{"m/44'/60'/0'/0/0", "m/abc"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mixed.GetError().GetCode() != pb.ErrorCode_ERROR_CODE_INVALID_PARAM {
+		t.Fatalf("invalid path: expected invalid param, got %v", mixed.GetError())
+	}
+	if len(mixed.GetAddresses()) != 0 {
+		t.Fatalf("invalid path returned a partial batch: %d addresses", len(mixed.GetAddresses()))
 	}
 }

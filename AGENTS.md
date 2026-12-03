@@ -41,7 +41,7 @@ Keeper **没有持久化，也不保存私钥**：只有 entropy、助记词和 
    - `Sign`
 7. **秘密不得离开 Keeper**
    - 任何接口都不得返回或记录私钥、entropy、助记词、seed。
-   - `GenerateAddress` 只返回 chain、address、public_key、entropy_id、derivation_path。
+   - `GenerateAddress` 返回的每个地址只包含 chain、address、public_key、entropy_id、derivation_path。
 8. **HD 派生规则必须稳定**
    - `entropy_id = hex(SHA-256(entropy))`
    - 修改路径规范或派生算法时必须同步更新 README 和已知向量测试。

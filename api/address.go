@@ -35,9 +35,15 @@ func (controller *AddressController) generateAddress(c *gin.Context) {
 		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
 		return
 	}
-	if _, err := chains.ParseDerivationPath(request.GetDerivationPath()); err != nil {
-		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
+	if len(request.GetDerivationPath()) == 0 {
+		respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, "derivation_path is required")
 		return
+	}
+	for _, raw := range request.GetDerivationPath() {
+		if _, err := chains.ParseDerivationPath(raw); err != nil {
+			respondError(c, response, pb.ErrorCode_ERROR_CODE_INVALID_PARAM, err.Error())
+			return
+		}
 	}
 
 	conn, err := dialKeeper()

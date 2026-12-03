@@ -58,8 +58,10 @@ message GenerateAddressReq {
   string chain = 1;
   // Entropy id returned by SetEntropy.
   string entropy_id = 2;
-  // BIP32/SLIP-0010 derivation path, for example m/44'/60'/0'/0/0.
-  string derivation_path = 3;
+  // BIP32/SLIP-0010 derivation paths, for example m/44'/60'/0'/0/0.
+  // One address is returned per path, in the same order. At least one path
+  // is required.
+  repeated string derivation_path = 3;
 }
 
 message Address {
@@ -74,7 +76,8 @@ message Address {
 
 message GenerateAddressRsp {
   Error error = 1;
-  Address address = 2;
+  // One entry per requested derivation_path, in the same order.
+  repeated Address addresses = 2;
 }
 
 message GetLastHardenedPublicKeyReq {

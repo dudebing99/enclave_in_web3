@@ -351,8 +351,10 @@ type GenerateAddressReq struct {
 	Chain string `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
 	// Entropy id returned by SetEntropy.
 	EntropyId string `protobuf:"bytes,2,opt,name=entropy_id,json=entropyId,proto3" json:"entropy_id,omitempty"`
-	// BIP32/SLIP-0010 derivation path, for example m/44'/60'/0'/0/0.
-	DerivationPath string `protobuf:"bytes,3,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
+	// BIP32/SLIP-0010 derivation paths, for example m/44'/60'/0'/0/0.
+	// One address is returned per path, in the same order. At least one path
+	// is required.
+	DerivationPath []string `protobuf:"bytes,3,rep,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -401,11 +403,11 @@ func (x *GenerateAddressReq) GetEntropyId() string {
 	return ""
 }
 
-func (x *GenerateAddressReq) GetDerivationPath() string {
+func (x *GenerateAddressReq) GetDerivationPath() []string {
 	if x != nil {
 		return x.DerivationPath
 	}
-	return ""
+	return nil
 }
 
 type Address struct {
@@ -487,9 +489,10 @@ func (x *Address) GetDerivationPath() string {
 }
 
 type GenerateAddressRsp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
-	Address       *Address               `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error *Error                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	// One entry per requested derivation_path, in the same order.
+	Addresses     []*Address `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -531,9 +534,9 @@ func (x *GenerateAddressRsp) GetError() *Error {
 	return nil
 }
 
-func (x *GenerateAddressRsp) GetAddress() *Address {
+func (x *GenerateAddressRsp) GetAddresses() []*Address {
 	if x != nil {
-		return x.Address
+		return x.Addresses
 	}
 	return nil
 }
@@ -855,7 +858,7 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
 	"\n" +
 	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
-	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\xa0\x01\n" +
+	"\x0fderivation_path\x18\x03 \x03(\tR\x0ederivationPath\"\xa0\x01\n" +
 	"\aAddress\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1d\n" +
@@ -863,10 +866,10 @@ const file_proto_core_proto_rawDesc = "" +
 	"public_key\x18\x03 \x01(\tR\tpublicKey\x12\x1d\n" +
 	"\n" +
 	"entropy_id\x18\x04 \x01(\tR\tentropyId\x12'\n" +
-	"\x0fderivation_path\x18\x05 \x01(\tR\x0ederivationPath\"b\n" +
+	"\x0fderivation_path\x18\x05 \x01(\tR\x0ederivationPath\"f\n" +
 	"\x12GenerateAddressRsp\x12\"\n" +
-	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12(\n" +
-	"\aaddress\x18\x02 \x01(\v2\x0e.proto.AddressR\aaddress\"{\n" +
+	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12,\n" +
+	"\taddresses\x18\x02 \x03(\v2\x0e.proto.AddressR\taddresses\"{\n" +
 	"\x1bGetLastHardenedPublicKeyReq\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
 	"\n" +
@@ -942,7 +945,7 @@ var file_proto_core_proto_depIdxs = []int32{
 	1,  // 1: proto.HealthRsp.error:type_name -> proto.Error
 	1,  // 2: proto.SetEntropyRsp.error:type_name -> proto.Error
 	1,  // 3: proto.GenerateAddressRsp.error:type_name -> proto.Error
-	7,  // 4: proto.GenerateAddressRsp.address:type_name -> proto.Address
+	7,  // 4: proto.GenerateAddressRsp.addresses:type_name -> proto.Address
 	1,  // 5: proto.GetLastHardenedPublicKeyRsp.error:type_name -> proto.Error
 	1,  // 6: proto.SignRsp.error:type_name -> proto.Error
 	2,  // 7: proto.EnclaveService.Health:input_type -> proto.HealthReq

@@ -45,6 +45,7 @@
 
 - **BIP39 助记词**：32 字节 entropy 生成 24 词助记词，再派生 64 字节 BIP39 seed
 - **确定性 HD 地址**：`entropy_id + derivation_path` 确定性地生成地址
+- **批量地址生成**：一次请求可提交多个 `derivation_path`，按顺序返回多个地址
 - **多链统一接口**：地址生成与签名使用同一套 HTTP/gRPC 协议，通过 `chain` 区分公链
 - **BIP32 公钥导出**：secp256k1 链可获取最后硬化层 `xpub`，业务服务自行派生地址
 - **私钥不驻留**：Keeper 只在内存保存 BIP39 seed，签名时按 `entropy_id + derivation_path` 即时派生私钥，用完即清除
@@ -268,11 +269,12 @@ curl http://localhost:10000/api/address/generate -X POST \
   -d '{
     "chain":"ethereum",
     "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
+    "derivation_path":["m/44'\''/60'\''/0'\''/0/0","m/44'\''/60'\''/0'\''/0/1"]
   }' -s | jq
 ```
 
-地址由 `chain + entropy_id + derivation_path` 决定，相同输入始终得到相同地址和公钥。
+`derivation_path` 是数组，响应按相同顺序返回同样数量的地址；每个地址仍由
+`chain + entropy_id + derivation_path` 唯一确定。
 
 ### 3. 获取最后硬化派生公钥
 
@@ -440,25 +442,29 @@ curl http://localhost:10000/api/entropy/set -X POST \
 
 `POST /api/address/generate`
 
+一次请求可提交一个或多个派生路径，按顺序返回同样数量的地址。
+
 请求参数：
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `chain` | string | 是 | 链名称或别名，见[支持的公链](#支持的公链) |
 | `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
-| `derivation_path` | string | 是 | 派生路径，例如 `m/44'/60'/0'/0/0` |
+| `derivation_path` | string[] | 是 | 派生路径数组，至少一个元素，例如 `["m/44'/60'/0'/0/0","m/44'/60'/0'/0/1"]` |
 
 响应字段：
 
 | 字段 | 说明 |
 | --- | --- |
-| `address.chain` | 规范化后的链名称 |
-| `address.address` | 链地址 |
-| `address.public_key` | 公钥 hex |
-| `address.entropy_id` | 请求使用的 entropy id |
-| `address.derivation_path` | 规范化后的派生路径 |
+| `addresses` | 与请求 `derivation_path` 一一对应、顺序一致的数组 |
+| `addresses[].chain` | 规范化后的链名称 |
+| `addresses[].address` | 链地址 |
+| `addresses[].public_key` | 公钥 hex |
+| `addresses[].entropy_id` | 请求使用的 entropy id |
+| `addresses[].derivation_path` | 规范化后的派生路径 |
 
-> 响应中不包含私钥，也不包含 entropy。私钥在本次请求内派生、用完即清除，Keeper 不会保存。
+> 任一派生路径非法时整批失败，不会返回部分结果。
+> 响应中不包含私钥，也不包含 entropy；私钥在本次请求内派生、用完即清除，Keeper 不会保存。
 
 完整示例（以下请求和响应均为实际运行结果）：
 
@@ -467,7 +473,7 @@ curl http://localhost:10000/api/address/generate -X POST \
   -d "{
     \"chain\": \"ethereum\",
     \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
-    \"derivation_path\": \"m/44'/60'/0'/0/0\"
+    \"derivation_path\": [\"m/44'/60'/0'/0/0\", \"m/44'/60'/0'/0/1\", \"m/44'/60'/0'/0/2\"]
   }" -s | jq
 ```
 
@@ -477,21 +483,38 @@ curl http://localhost:10000/api/address/generate -X POST \
     "code": 0,
     "msg": "ok"
   },
-  "address": {
-    "chain": "ethereum",
-    "address": "0xF9297b542BDb5DA50C364f9AE4Cbe1F3933bA40F",
-    "public_key": "036fa76e9b04454619d94f15cc0ea3b9df3c5b76f077186ea59bb638095f6ecaea",
-    "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path": "m/44'/60'/0'/0/0"
-  }
+  "addresses": [
+    {
+      "chain": "ethereum",
+      "address": "0xF9297b542BDb5DA50C364f9AE4Cbe1F3933bA40F",
+      "public_key": "036fa76e9b04454619d94f15cc0ea3b9df3c5b76f077186ea59bb638095f6ecaea",
+      "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+      "derivation_path": "m/44'/60'/0'/0/0"
+    },
+    {
+      "chain": "ethereum",
+      "address": "0xA586108FeA48130F1e9FAa634Dace29867629A39",
+      "public_key": "03fa8a596bac4a1a45856a6585743a3aa2827f2d1a796f978db628644bb1ac1311",
+      "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+      "derivation_path": "m/44'/60'/0'/0/1"
+    },
+    {
+      "chain": "ethereum",
+      "address": "0xEB118988fcF9c2B1e501C7957fBc65fcD3457220",
+      "public_key": "02b7c30fbd7488f71e666771941dae770a7b3ecaeff407acd40fcb72054cc192fd",
+      "entropy_id": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+      "derivation_path": "m/44'/60'/0'/0/2"
+    }
+  ]
 }
 ```
 
 说明：
 
-- 地址只由 `chain + entropy_id + 规范化后的 derivation_path` 决定
+- 地址只由 `chain + entropy_id + 规范化后的 derivation_path` 决定，与请求顺序无关
 - 相同输入重复请求会返回相同地址，无需事先注册密钥
 - 不同链请使用包含对应 coin type 的路径，避免不同链派生出同一个私钥
+- 空数组、任一路径非法都会返回参数错误，且 `addresses` 为空
 - 响应中不会返回私钥或 entropy
 
 生成其他链地址：
@@ -499,14 +522,14 @@ curl http://localhost:10000/api/address/generate -X POST \
 ```bash
 # secp256k1：路径可以包含非硬化组件
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"btc","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/0'\''/0'\''/0/0"}' -s | jq
+  -d '{"chain":"btc","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/0'\''/0'\''/0/0","m/44'\''/0'\''/0'\''/0/1"]}' -s | jq
 
 # ed25519 / Polkadot / Starknet：所有组件必须硬化
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"solana","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/501'\''/0'\''/0'\''"}' -s | jq
+  -d '{"chain":"solana","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/501'\''/0'\''/0'\''"]}' -s | jq
 
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"ton","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/607'\''/0'\''"}' -s | jq
+  -d '{"chain":"ton","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/607'\''/0'\''"]}' -s | jq
 ```
 
 > 不同链请使用包含 coin type 的路径，否则不同链会从同一个 seed 派生出相同的私钥。
@@ -675,7 +698,7 @@ service EnclaveService {
 | --- | --- |
 | `Health` | 健康检查，返回 Keeper 支持的链列表 |
 | `SetEntropy` | 注册 32 字节 BIP39 entropy，返回 entropy_id |
-| `GenerateAddress` | 通过 entropy_id + 派生路径生成地址 |
+| `GenerateAddress` | 通过 entropy_id + 派生路径数组批量生成地址 |
 | `GetLastHardenedPublicKey` | 返回最后硬化层 BIP32 公钥/xpub |
 | `Sign` | 按 `chain + entropy_id + derivation_path` 即时派生私钥签名 |
 
