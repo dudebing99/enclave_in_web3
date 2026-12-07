@@ -15,12 +15,16 @@ var (
 	config string
 )
 
-// Environment variables that override the transport section in the YAML file.
+// Environment variables that override sections in the YAML file.
 const (
-	EnvTransport = "ENCLAVE_TRANSPORT"  // auto, tcp or vsock
-	EnvTCPAddr   = "ENCLAVE_TCP_ADDR"   // host:port used for TCP mode
-	EnvVsockCID  = "ENCLAVE_VSOCK_CID"  // remote CID used by the client
-	EnvVsockPort = "ENCLAVE_VSOCK_PORT" // vsock port used by both sides
+	EnvTransport             = "ENCLAVE_TRANSPORT"  // auto, tcp or vsock
+	EnvTCPAddr               = "ENCLAVE_TCP_ADDR"   // host:port used for TCP mode
+	EnvVsockCID              = "ENCLAVE_VSOCK_CID"  // remote CID used by the client
+	EnvVsockPort             = "ENCLAVE_VSOCK_PORT" // vsock port used by both sides
+	EnvRateLimitEnabled      = "ENCLAVE_RATE_LIMIT_ENABLED"
+	EnvRateLimitPerSecond    = "ENCLAVE_RATE_LIMIT_PER_SECOND"
+	EnvRateLimitBurst        = "ENCLAVE_RATE_LIMIT_BURST"
+	DefaultRateLimitRequests = 1000
 )
 
 func InitConfig() {
@@ -106,6 +110,47 @@ func ResetTransportConfig() {
 	transportConfig = nil
 }
 
+// RateLimitConfig describes the HTTP gateway rate limiter configuration.
+type RateLimitConfig struct {
+	Enabled           bool
+	RequestsPerSecond int
+	Burst             int
+}
+
+// GetRateLimitConfig returns the HTTP API rate limiter configuration.
+// Environment variables take precedence over YAML values. By default, rate
+// limiting is enabled at the default requests/second with a matching
+// burst capacity.
+func GetRateLimitConfig() *RateLimitConfig {
+	enabled := true
+	if viper.IsSet("gateway.enable-rate-limit") {
+		enabled = viper.GetBool("gateway.enable-rate-limit")
+	}
+	enabled = envBool(EnvRateLimitEnabled, enabled)
+
+	rps := DefaultRateLimitRequests
+	if viper.IsSet("gateway.rate-limit-per-second") {
+		if configured := viper.GetInt("gateway.rate-limit-per-second"); configured > 0 {
+			rps = configured
+		}
+	}
+	rps = envPositiveInt(EnvRateLimitPerSecond, rps)
+
+	burst := rps
+	if viper.IsSet("gateway.rate-limit-burst") {
+		if configured := viper.GetInt("gateway.rate-limit-burst"); configured > 0 {
+			burst = configured
+		}
+	}
+	burst = envPositiveInt(EnvRateLimitBurst, burst)
+
+	return &RateLimitConfig{
+		Enabled:           enabled,
+		RequestsPerSecond: rps,
+		Burst:             burst,
+	}
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if value != "" {
@@ -125,4 +170,28 @@ func envUint32(key string, fallback uint32) uint32 {
 		return fallback
 	}
 	return uint32(parsed)
+}
+
+func envPositiveInt(key string, fallback int) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+	return parsed
+}
+
+func envBool(key string, fallback bool) bool {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }

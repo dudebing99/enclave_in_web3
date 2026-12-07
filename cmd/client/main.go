@@ -53,6 +53,15 @@ func main() {
 		fmt.Printf("white list NOT enabled!\n")
 	}
 
+	rateLimitCfg := config.GetRateLimitConfig()
+	if rateLimitCfg.Enabled {
+		r.Use(middleware.RateLimit(rateLimitCfg.RequestsPerSecond, rateLimitCfg.Burst))
+
+		fmt.Printf("rate limit enabled: %d req/second (burst: %d)\n", rateLimitCfg.RequestsPerSecond, rateLimitCfg.Burst)
+	} else {
+		fmt.Printf("rate limit NOT enabled!\n")
+	}
+
 	router.Setup(r)
 
 	addr := viper.GetString("gateway.addr")

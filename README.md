@@ -175,7 +175,7 @@ enclave-keeper（Nitro Enclave）
 | `transport/` | TCP/vsock 选择、监听和拨号 |
 | `proto/` | gRPC 协议与生成代码 |
 | `config/` | YAML 配置与环境变量覆盖 |
-| `middleware/` | 日志、CORS、白名单、Request-Id |
+| `middleware/` | 日志、CORS、白名单、限流、Request-Id |
 
 ### 传输层
 
@@ -343,6 +343,9 @@ gateway:
     - "127.0.0.1"
     - "::1"
     - "192.168.0.1"
+  enable-rate-limit: true
+  rate-limit-per-second: 1000
+  rate-limit-burst: 1000
 
 transport:
   mode: auto
@@ -377,6 +380,9 @@ transport:
 | `gateway.debug` | 是否以 Gin debug 模式运行；不影响任何密钥行为 |
 | `gateway.enable-white-list` | 是否启用 HTTP IP 白名单 |
 | `gateway.white-list` | 允许访问 HTTP API 的 IP 列表 |
+| `gateway.enable-rate-limit` | 是否启用 HTTP API 限流，默认 `true`（环境变量 `ENCLAVE_RATE_LIMIT_ENABLED` 可覆盖） |
+| `gateway.rate-limit-per-second` | 每秒允许请求数，默认 `1000`（环境变量 `ENCLAVE_RATE_LIMIT_PER_SECOND` 可覆盖） |
+| `gateway.rate-limit-burst` | 令牌桶突发容量，默认与 `rate-limit-per-second` 一致（环境变量 `ENCLAVE_RATE_LIMIT_BURST` 可覆盖） |
 | `transport.mode` | `auto`、`tcp` 或 `vsock` |
 | `transport.tcp-addr` | TCP 模式下 keeper 监听地址/client 连接地址 |
 | `transport.vsock-cid` | vsock 模式下 Enclave CID |
@@ -701,7 +707,7 @@ curl http://localhost:10000/api/sign -X POST \
 }
 ```
 
-HTTP 响应头包含 `Request-Id`，可结合 client 日志追踪请求。
+HTTP 响应头包含 `Request-Id`，可结合 client 日志追踪请求。触发 API 限流时返回 HTTP `429 Too Many Requests`、`Retry-After` 响应头以及 `{"error":"rate limit exceeded"}`。
 
 ## gRPC API
 
@@ -858,7 +864,7 @@ ENCLAVE_VSOCK_PORT=1024 \
 ### 运维与安全限制
 
 - **访问日志范围**：`/api/entropy/set` 的 entropy 已脱敏，但其他接口的完整请求体（含 `entropy_id`、`derivation_path`）仍会写入日志
-- **无内置认证与限流**：Keeper gRPC 依赖网络隔离（Enclave/安全组），Gateway 未内置限流
+- **无内置认证**：Keeper gRPC 依赖网络隔离（Enclave/安全组），Gateway 内置白名单与限流，但无内置用户认证机制
 - **entropy 无过期与容量上限**：内存只随注册数量增长，长期运行需业务侧控制
 - **单实例状态**：entropy 只存在单个 Keeper 进程内存，横向扩展需按业务分片路由
 

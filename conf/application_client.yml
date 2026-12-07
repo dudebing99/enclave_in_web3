@@ -6,6 +6,9 @@ gateway:
     - "127.0.0.1"
     - "::1"
     - "192.168.0.1"
+  enable-rate-limit: true
+  rate-limit-per-second: 1000
+  rate-limit-burst: 1000
 
 transport:
   # auto | tcp | vsock
