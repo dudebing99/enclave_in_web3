@@ -612,11 +612,8 @@ type GetLastHardenedPublicKeyRsp struct {
 	HardenedPath string `protobuf:"bytes,5,opt,name=hardened_path,json=hardenedPath,proto3" json:"hardened_path,omitempty"`
 	// Non-hardened suffix relative to hardened_path.
 	RemainingPath string `protobuf:"bytes,6,opt,name=remaining_path,json=remainingPath,proto3" json:"remaining_path,omitempty"`
-	// Compressed secp256k1 public key at hardened_path.
-	PublicKey string `protobuf:"bytes,7,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	// Standard BIP32 extended public key (xpub). The xpub already contains
-	// the chain code.
-	Xpub          string `protobuf:"bytes,8,opt,name=xpub,proto3" json:"xpub,omitempty"`
+	// Standard BIP32 extended public key (xpub).
+	Xpub          string `protobuf:"bytes,7,opt,name=xpub,proto3" json:"xpub,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -689,13 +686,6 @@ func (x *GetLastHardenedPublicKeyRsp) GetHardenedPath() string {
 func (x *GetLastHardenedPublicKeyRsp) GetRemainingPath() string {
 	if x != nil {
 		return x.RemainingPath
-	}
-	return ""
-}
-
-func (x *GetLastHardenedPublicKeyRsp) GetPublicKey() string {
-	if x != nil {
-		return x.PublicKey
 	}
 	return ""
 }
@@ -874,7 +864,7 @@ const file_proto_core_proto_rawDesc = "" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
 	"\n" +
 	"entropy_id\x18\x02 \x01(\tR\tentropyId\x12'\n" +
-	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\x9e\x02\n" +
+	"\x0fderivation_path\x18\x03 \x01(\tR\x0ederivationPath\"\xff\x01\n" +
 	"\x1bGetLastHardenedPublicKeyRsp\x12\"\n" +
 	"\x05error\x18\x01 \x01(\v2\f.proto.ErrorR\x05error\x12\x14\n" +
 	"\x05chain\x18\x02 \x01(\tR\x05chain\x12\x1d\n" +
@@ -882,10 +872,8 @@ const file_proto_core_proto_rawDesc = "" +
 	"entropy_id\x18\x03 \x01(\tR\tentropyId\x12'\n" +
 	"\x0fderivation_path\x18\x04 \x01(\tR\x0ederivationPath\x12#\n" +
 	"\rhardened_path\x18\x05 \x01(\tR\fhardenedPath\x12%\n" +
-	"\x0eremaining_path\x18\x06 \x01(\tR\rremainingPath\x12\x1d\n" +
-	"\n" +
-	"public_key\x18\a \x01(\tR\tpublicKey\x12\x12\n" +
-	"\x04xpub\x18\b \x01(\tR\x04xpub\"{\n" +
+	"\x0eremaining_path\x18\x06 \x01(\tR\rremainingPath\x12\x12\n" +
+	"\x04xpub\x18\a \x01(\tR\x04xpub\"{\n" +
 	"\aSignReq\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x1d\n" +
 	"\n" +

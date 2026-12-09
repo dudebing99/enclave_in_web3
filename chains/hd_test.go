@@ -91,9 +91,6 @@ func TestBIP32LastHardenedXPub(t *testing.T) {
 	if result.XPub != expected {
 		t.Fatalf("hardened xpub = %s, want %s", result.XPub, expected)
 	}
-	if len(result.PublicKey) != 33 {
-		t.Fatalf("unexpected public key length: %d", len(result.PublicKey))
-	}
 }
 
 func TestBIP32NoHardenedPath(t *testing.T) {

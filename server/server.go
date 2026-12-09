@@ -128,7 +128,6 @@ func (s *EnclaveServer) GetLastHardenedPublicKey(ctx context.Context, req *pb.Ge
 		DerivationPath: path.String(),
 		HardenedPath:   result.HardenedPath,
 		RemainingPath:  result.RemainingPath,
-		PublicKey:      hex.EncodeToString(result.PublicKey),
 		Xpub:           result.XPub,
 	}, nil
 }

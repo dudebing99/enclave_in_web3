@@ -226,9 +226,6 @@ func TestLastHardenedPublicKey(t *testing.T) {
 	if response.GetRemainingPath() != "0/0" {
 		t.Fatalf("remaining path = %q", response.GetRemainingPath())
 	}
-	if len(response.GetPublicKey()) != 66 {
-		t.Fatalf("public key length = %d", len(response.GetPublicKey()))
-	}
 	if !strings.HasPrefix(response.GetXpub(), "xpub") {
 		t.Fatalf("xpub = %q", response.GetXpub())
 	}
@@ -242,6 +239,9 @@ func TestLastHardenedPublicKey(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "chain_code") {
 		t.Fatalf("xpub response must not expose a separate chain_code: %s", raw)
+	}
+	if strings.Contains(string(raw), "public_key") {
+		t.Fatalf("xpub response must not expose a separate public_key: %s", raw)
 	}
 }
 

@@ -24,7 +24,6 @@ type HardenedPublicKey struct {
 	Path          DerivationPath
 	HardenedPath  string
 	RemainingPath string
-	PublicKey     []byte
 	XPub          string
 }
 
@@ -109,10 +108,6 @@ func GetLastHardenedPublicKey(chain string, seed []byte, path DerivationPath) (*
 	if err != nil {
 		return nil, err
 	}
-	publicKey, err := node.publicKey()
-	if err != nil {
-		return nil, err
-	}
 	xpub, err := node.serializedPublicKey()
 	if err != nil {
 		return nil, err
@@ -123,7 +118,6 @@ func GetLastHardenedPublicKey(chain string, seed []byte, path DerivationPath) (*
 		Path:          path,
 		HardenedPath:  prefix.String(),
 		RemainingPath: remaining,
-		PublicKey:     publicKey,
 		XPub:          xpub,
 	}, nil
 }
