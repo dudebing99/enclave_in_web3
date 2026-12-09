@@ -16,7 +16,6 @@ type HDController struct {
 
 // Setup registers the HD public key route.
 func (controller *HDController) Setup() {
-	controller.Router.POST("address/last_hardened_public_key", controller.lastHardenedPublicKey)
 	controller.Router.POST("hd/last_hardened_public_key", controller.lastHardenedPublicKey)
 }
 
