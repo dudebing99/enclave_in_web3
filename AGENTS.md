@@ -161,7 +161,7 @@ cmd/keeper
 - Polkadot：SLIP-0010 seed 作为 sr25519 mini secret，所有组件必须硬化
 - Starknet：SLIP-0010 seed 映射为 Stark 标量，所有组件必须硬化
 - 签名输入：secp256k1 链为 32 字节 digest；Starknet 为 32 字节 felt；ed25519/sr25519 为原始消息
-- 公钥导出（xpub）只支持 secp256k1，xpub 已包含 chain code
+- 公钥导出（xpub）只支持 secp256k1，xpub 已包含公钥与 chain code
 - 新增 secp256k1 链必须明确签名编码（DER / 65 字节 `R||S||V` / 64 字节 `R||S`），不得静默复用 Ethereum 分支
 - 没有已知向量测试时，不得修改地址或签名编码
 

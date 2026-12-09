@@ -9,7 +9,7 @@
 
 1. **注册 HD entropy**：接收 32 字节 BIP39 entropy，返回 `SHA-256(entropy)` 得到的 `entropy_id`
 2. **通过 HD 生成地址**：根据 `entropy_id` 和派生路径生成 15 条公链的地址
-3. **导出最后硬化派生公钥**：返回 BIP32 `xpub` 和公钥，业务侧可自行推导非硬化子地址
+3. **导出最后硬化派生公钥**：返回 BIP32 `xpub`（已包含公钥与 chain code），业务侧可自行推导非硬化子地址
 4. **离线签名**：按 `chain + entropy_id + derivation_path` 即时派生私钥签名
 
 > Keeper 不保存任何私钥，也不做任何持久化：私钥只在地址生成/签名请求期间短暂存在于内存，
@@ -138,8 +138,7 @@ BIP32 extended public key：
 
 - `hardened_path`：包含最后一个硬化组件的路径前缀
 - `remaining_path`：剩余的非硬化路径，例如 `0/0`
-- `public_key`：33 字节压缩公钥
-- `xpub`：标准 BIP32 xpub
+- `xpub`：标准 BIP32 xpub，已包含该节点的压缩公钥和 chain code
 
 业务服务可以使用 `xpub + remaining_path` 自行推导非硬化子公钥和地址，无需把私钥交给
 应用层。
@@ -277,7 +276,7 @@ HTTP 方式仍然可用，但不建议在生产使用：
 
 ```bash
 curl http://localhost:10000/api/entropy/set -X POST \
-  -d '{"entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"}' \
+  -d "{\"entropy\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}" \
   -s | jq
 ```
 
@@ -285,11 +284,11 @@ curl http://localhost:10000/api/entropy/set -X POST \
 
 ```bash
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{
-    "chain":"ethereum",
-    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":["m/44'\''/60'\''/0'\''/0/0","m/44'\''/60'\''/0'\''/0/1"]
-  }' -s | jq
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": [\"m/44'/60'/0'/0/0\", \"m/44'/60'/0'/0/1\"]
+  }" -s | jq
 ```
 
 `derivation_path` 是数组，响应按相同顺序返回同样数量的地址；每个地址仍由
@@ -300,12 +299,12 @@ curl http://localhost:10000/api/address/generate -X POST \
 适用于 secp256k1 链。以 Ethereum 路径 `m/44'/60'/0'/0/0` 为例：
 
 ```bash
-curl http://localhost:10000/api/address/last_hardened_public_key -X POST \
-  -d '{
-    "chain":"ethereum",
-    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
-  }' -s | jq
+curl http://localhost:10000/api/hd/last_hardened_public_key -X POST \
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": \"m/44'/60'/0'/0/0\"
+  }" -s | jq
 ```
 
 响应中：
@@ -320,12 +319,12 @@ Keeper 不保存私钥，签名时用同样的 `chain + entropy_id + derivation_
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{
-    "chain":"ethereum",
-    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":"m/44'\''/60'\''/0'\''/0/0",
-    "data":"<32 字节 digest 的 hex>"
-  }' -s | jq
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": \"m/44'/60'/0'/0/0\",
+    \"data\": \"<32 字节 digest 的 hex>\"
+  }" -s | jq
 ```
 
 ## 配置说明
@@ -450,7 +449,7 @@ POST 可携带 `echo`，GET 可通过 `?echo=hello` 传入。
 
 ```bash
 curl http://localhost:10000/api/entropy/set -X POST \
-  -d '{"entropy":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"}' \
+  -d "{\"entropy\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}" \
   -s | jq
 ```
 
@@ -479,7 +478,7 @@ curl http://localhost:10000/api/entropy/set -X POST \
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `chain` | string | 是 | 链名称或别名，见[支持的公链](#支持的公链) |
-| `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
+| `entropy_id` | string | 是 | entropy id |
 | `derivation_path` | string[] | 是 | 派生路径数组，至少一个元素，例如 `["m/44'/60'/0'/0/0","m/44'/60'/0'/0/1"]` |
 
 响应字段：
@@ -552,23 +551,21 @@ curl http://localhost:10000/api/address/generate -X POST \
 ```bash
 # secp256k1：路径可以包含非硬化组件
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"btc","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/0'\''/0'\''/0/0","m/44'\''/0'\''/0'\''/0/1"]}' -s | jq
+  -d "{\"chain\":\"btc\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":[\"m/44'/0'/0'/0/0\",\"m/44'/0'/0'/0/1\"]}" -s | jq
 
 # ed25519 / Polkadot / Starknet：所有组件必须硬化
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"solana","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/501'\''/0'\''/0'\''"]}' -s | jq
+  -d "{\"chain\":\"solana\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":[\"m/44'/501'/0'/0'\"]}" -s | jq
 
 curl http://localhost:10000/api/address/generate -X POST \
-  -d '{"chain":"ton","entropy_id":"<entropy_id>","derivation_path":["m/44'\''/607'\''/0'\''"]}' -s | jq
+  -d "{\"chain\":\"ton\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":[\"m/44'/607'/0'\"]}" -s | jq
 ```
 
 > 不同链请使用包含 coin type 的路径，否则不同链会从同一个 seed 派生出相同的私钥。
 
 ### 获取最后硬化派生公钥
 
-`POST /api/address/last_hardened_public_key`
-
-兼容路径：`POST /api/hd/last_hardened_public_key`
+`POST /api/hd/last_hardened_public_key`
 
 仅支持 secp256k1 链（Bitcoin、Bitcoin Cash、Ethereum、XRP、Cosmos、TRON、Ultima）。
 
@@ -577,7 +574,7 @@ curl http://localhost:10000/api/address/generate -X POST \
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `chain` | string | 是 | secp256k1 链名称或别名 |
-| `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
+| `entropy_id` | string | 是 | entropy id |
 | `derivation_path` | string | 是 | 完整派生路径 |
 
 响应字段：
@@ -586,18 +583,17 @@ curl http://localhost:10000/api/address/generate -X POST \
 | --- | --- |
 | `hardened_path` | 包含最后一个硬化组件的路径前缀 |
 | `remaining_path` | 剩余非硬化路径，例如 `0/0` |
-| `public_key` | 33 字节压缩 secp256k1 公钥 |
-| `xpub` | 标准 BIP32 extended public key |
+| `xpub` | 标准 BIP32 extended public key，已包含公钥与 chain code |
 
 示例：
 
 ```bash
-curl http://localhost:10000/api/address/last_hardened_public_key -X POST \
-  -d '{
-    "chain":"ethereum",
-    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":"m/44'\''/60'\''/0'\''/0/0"
-  }' -s | jq
+curl http://localhost:10000/api/hd/last_hardened_public_key -X POST \
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": \"m/44'/60'/0'/0/0\"
+  }" -s | jq
 ```
 
 ```json
@@ -611,7 +607,6 @@ curl http://localhost:10000/api/address/last_hardened_public_key -X POST \
   "derivation_path": "m/44'/60'/0'/0/0",
   "hardened_path": "m/44'/60'/0'",
   "remaining_path": "0/0",
-  "public_key": "03...",
   "xpub": "xpub6..."
 }
 ```
@@ -630,7 +625,7 @@ Keeper 不保存私钥，也不接受调用方传入的私钥：签名密钥只�
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `chain` | string | 是 | 链名称或别名 |
-| `entropy_id` | string | 是 | `SetEntropy` 返回的 entropy id |
+| `entropy_id` | string | 是 | entropy id |
 | `derivation_path` | string | 是 | 签名密钥的派生路径 |
 | `data` | string | 是 | 十六进制签名数据，见各链签名输入约定 |
 
@@ -644,40 +639,40 @@ Keeper 不保存私钥，也不接受调用方传入的私钥：签名密钥只�
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{
-    "chain":"ethereum",
-    "entropy_id":"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
-    "derivation_path":"m/44'\''/60'\''/0'\''/0/0",
-    "data":"0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd"
-  }' -s | jq
+  -d "{
+    \"chain\": \"ethereum\",
+    \"entropy_id\": \"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",
+    \"derivation_path\": \"m/44'/60'/0'/0/0\",
+    \"data\": \"0x1075797ba87c4cacf7bc34c658471ba6c766993fd05150d77521d5f454e9a0cd\"
+  }" -s | jq
 ```
 
 示例：Bitcoin（返回 DER）
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{"chain":"bitcoin","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/0'\''/0'\''/0/0","data":"<32-byte-digest-hex>"}' -s | jq
+  -d "{\"chain\":\"bitcoin\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":\"m/44'/0'/0'/0/0\",\"data\":\"<32-byte-digest-hex>\"}" -s | jq
 ```
 
 示例：Solana / Sui / Aptos / TON / Polkadot（对原始消息签名）
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{"chain":"solana","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/501'\''/0'\''/0'\''","data":"68656c6c6f"}' -s | jq
+  -d "{\"chain\":\"solana\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":\"m/44'/501'/0'/0'\",\"data\":\"68656c6c6f\"}" -s | jq
 ```
 
 示例：XRP / Cosmos / TRON / Bitcoin Cash / Ultima（32 字节 digest）
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{"chain":"cosmos","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/118'\''/0'\''/0/0","data":"<32-byte-digest-hex>"}' -s | jq
+  -d "{\"chain\":\"cosmos\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":\"m/44'/118'/0'/0/0\",\"data\":\"<32-byte-digest-hex>\"}" -s | jq
 ```
 
 示例：Starknet（32 字节 felt 哈希）
 
 ```bash
 curl http://localhost:10000/api/sign -X POST \
-  -d '{"chain":"starknet","entropy_id":"<entropy_id>","derivation_path":"m/44'\''/9004'\''/0'\''/0'\''","data":"<32-byte-hash-hex>"}' -s | jq
+  -d "{\"chain\":\"starknet\",\"entropy_id\":\"630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd\",\"derivation_path\":\"m/44'/9004'/0'/0'\",\"data\":\"<32-byte-hash-hex>\"}" -s | jq
 ```
 
 > 同一 `chain + entropy_id + derivation_path` 的签名与地址生成使用同一私钥；
@@ -729,7 +724,7 @@ service EnclaveService {
 | `Health` | 健康检查，返回 Keeper 支持的链列表 |
 | `SetEntropy` | 注册 32 字节 BIP39 entropy，返回 entropy_id |
 | `GenerateAddress` | 通过 entropy_id + 派生路径数组批量生成地址 |
-| `GetLastHardenedPublicKey` | 返回最后硬化层 BIP32 公钥/xpub |
+| `GetLastHardenedPublicKey` | 返回最后硬化层 BIP32 xpub 与路径分割 |
 | `Sign` | 按 `chain + entropy_id + derivation_path` 即时派生私钥签名 |
 
 修改 proto 后重新生成代码：
